@@ -151,11 +151,11 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4 animate-slide-up"
+      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:px-4 pwa-safe-modal-pad animate-slide-up"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#181B22] border border-[#2C313E] overflow-hidden shadow-2xl max-h-[92vh] flex flex-col"
+        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#181B22] border border-[#2C313E] overflow-hidden shadow-2xl max-h-full flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}

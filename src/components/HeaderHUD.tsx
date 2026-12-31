@@ -76,8 +76,8 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-[#14171E] border-b border-[#262A34]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2 lg:gap-4">
+    <header className="sticky top-0 z-40 bg-[#14171E] border-b border-[#262A34] pwa-safe-top">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 flex items-center justify-between gap-2 lg:gap-4">
         {/* Left: URV + Campaign Mark */}
         <button
           onClick={() => onSelectTab('doctrina')}

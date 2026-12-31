@@ -79,3 +79,48 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* Safe-area spacing for iPadOS / iOS Home Screen standalone web apps */
+.pwa-safe-top {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+}
+
+.pwa-safe-bottom {
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+}
+
+.pwa-safe-modal-pad {
+  padding-top: max(16px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+@media (display-mode: standalone) {
+  .pwa-safe-top {
+    padding-top: max(40px, calc(env(safe-area-inset-top, 0px) + 14px));
+  }
+
+  .pwa-safe-bottom {
+    padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  }
+
+  .pwa-safe-modal-pad {
+    padding-top: max(44px, calc(env(safe-area-inset-top, 0px) + 16px));
+    padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  }
+}
+
+html.pwa-standalone .pwa-safe-top,
+html.ios-device.pwa-standalone .pwa-safe-top {
+  padding-top: max(44px, calc(env(safe-area-inset-top, 0px) + 16px));
+}
+
+html.pwa-standalone .pwa-safe-bottom,
+html.ios-device.pwa-standalone .pwa-safe-bottom {
+  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+}
+
+html.pwa-standalone .pwa-safe-modal-pad,
+html.ios-device.pwa-standalone .pwa-safe-modal-pad {
+  padding-top: max(48px, calc(env(safe-area-inset-top, 0px) + 16px));
+  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+}
