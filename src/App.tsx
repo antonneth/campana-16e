@@ -142,6 +142,20 @@ function writeStoredCloudRev(rev: number): void {
   }
 }
 
+function quickStateFingerprint(study: unknown, chess: unknown): string {
+  const sClean =
+    study && typeof study === 'object'
+      ? { ...(study as Record<string, unknown>), updatedAt: 0 }
+      : study;
+  const raw = `${JSON.stringify(sClean)}|${JSON.stringify(chess)}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i++) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${raw.length}:${(hash >>> 0).toString(16)}`;
+}
+
 export const App: React.FC = () => {
   const [state, setState] = useState<CampaignState>(() => loadCampaignState());
   const [chessState, setChessState] = useState<ChessWorldState>(() =>
@@ -200,6 +214,7 @@ export const App: React.FC = () => {
   });
   const cloudHydratedRef = useRef<boolean>(false);
   const suppressNextCloudPushRef = useRef<boolean>(false);
+  const lastCloudFingerprintRef = useRef<string>('');
   const stateRef = useRef<CampaignState>(state);
   const chessStateRef = useRef<ChessWorldState>(chessState);
 
@@ -299,17 +314,29 @@ export const App: React.FC = () => {
       if (onlyIfNewer && srvRev <= localRevRef.current) return;
 
       const studyRaw = mirror.campana_16e_arte_guerra_v9;
+      let nextStudyObj: unknown = stateRef.current;
       if (studyRaw) {
         suppressNextPushRef.current = true;
+        suppressNextCloudPushRef.current = true;
         window.localStorage.setItem('campana_16e_arte_guerra_v9', studyRaw);
-        setState(loadCampaignState());
+        const loadedS = loadCampaignState();
+        nextStudyObj = loadedS;
+        setState(loadedS);
       }
       const chessRaw = mirror.chess_world_state_v1;
+      let nextChessObj: unknown = chessStateRef.current;
       if (chessRaw) {
         suppressNextPushRef.current = true;
+        suppressNextCloudPushRef.current = true;
         window.localStorage.setItem(CHESS_WORLD_STORAGE_KEY, chessRaw);
-        setChessState(loadChessWorldState());
+        const loadedC = loadChessWorldState();
+        nextChessObj = loadedC;
+        setChessState(loadedC);
       }
+      lastCloudFingerprintRef.current = quickStateFingerprint(
+        nextStudyObj,
+        nextChessObj
+      );
       localRevRef.current = Math.max(localRevRef.current, srvRev);
     } catch {
       setSyncInfo((p) => ({ ...p, connected: false }));
@@ -474,6 +501,8 @@ export const App: React.FC = () => {
   const applyCloudRowToLocal = useCallback(
     (studyRaw: unknown, chessRaw: unknown, rev: number) => {
       let updated = false;
+      let nextStudyObj: unknown = stateRef.current;
+      let nextChessObj: unknown = chessStateRef.current;
       if (studyRaw && typeof studyRaw === 'object') {
         suppressNextPushRef.current = true;
         suppressNextCloudPushRef.current = true;
@@ -481,7 +510,10 @@ export const App: React.FC = () => {
           'campana_16e_arte_guerra_v9',
           JSON.stringify(studyRaw)
         );
-        setState(loadCampaignState());
+        const loadedS = loadCampaignState();
+        nextStudyObj = loadedS;
+        stateRef.current = loadedS;
+        setState(loadedS);
         updated = true;
       }
       if (chessRaw && typeof chessRaw === 'object') {
@@ -491,9 +523,16 @@ export const App: React.FC = () => {
           CHESS_WORLD_STORAGE_KEY,
           JSON.stringify(chessRaw)
         );
-        setChessState(loadChessWorldState());
+        const loadedC = loadChessWorldState();
+        nextChessObj = loadedC;
+        chessStateRef.current = loadedC;
+        setChessState(loadedC);
         updated = true;
       }
+      lastCloudFingerprintRef.current = quickStateFingerprint(
+        nextStudyObj,
+        nextChessObj
+      );
       cloudRevRef.current = Math.max(cloudRevRef.current, rev);
       writeStoredCloudRev(cloudRevRef.current);
       return updated;
@@ -506,6 +545,16 @@ export const App: React.FC = () => {
       activeSession: CloudSession,
       options?: { forceBypassGuard?: boolean }
     ) => {
+      const currentFp = quickStateFingerprint(
+        stateRef.current,
+        chessStateRef.current
+      );
+      if (
+        !options?.forceBypassGuard &&
+        currentFp === lastCloudFingerprintRef.current
+      ) {
+        return true;
+      }
       if (
         !options?.forceBypassGuard &&
         isPotentiallyDestructivePush(
@@ -553,6 +602,7 @@ export const App: React.FC = () => {
         cloudSessionRef.current = pushed.session;
       }
       const pushedStats = getStudyQuickStats(stateRef.current);
+      lastCloudFingerprintRef.current = currentFp;
       cloudBaselineRef.current = {
         completed: pushedStats.completed,
         xp: pushedStats.xp,
@@ -692,6 +742,7 @@ export const App: React.FC = () => {
           }));
         } else if (mode === 'login' || mode === 'manual' || row.revision > cloudRevRef.current) {
           // Non-destructive safe union merge: NEVER loses edits made on antonneth.github.io OR PC progress!
+          const cloudFp = quickStateFingerprint(row.studyState, row.chessState);
           const mergedStudy = row.studyState
             ? mergeCampaignStatesSafe(
                 curStudy,
@@ -702,15 +753,18 @@ export const App: React.FC = () => {
             curChess,
             row.chessState as Partial<ChessWorldState> | null
           );
+          const mergedFp = quickStateFingerprint(mergedStudy, mergedChess);
           const mergedStats = getStudyQuickStats(mergedStudy);
           applyCloudRowToLocal(mergedStudy, mergedChess, row.revision);
-          stateRef.current = mergedStudy;
-          chessStateRef.current = mergedChess;
           cloudBaselineRef.current = {
             completed: mergedStats.completed,
             xp: mergedStats.xp,
           };
-          await runCloudPush(validSession, { forceBypassGuard: true });
+          if (mergedFp !== cloudFp) {
+            await runCloudPush(validSession, { forceBypassGuard: true });
+          } else {
+            lastCloudFingerprintRef.current = mergedFp;
+          }
           setCloudSync((p) => ({
             ...p,
             signedIn: true,
@@ -723,9 +777,16 @@ export const App: React.FC = () => {
             lastSyncedAt: Date.now(),
             error: null,
             overwriteBlocked: false,
-            infoMessage: `Fusionado y sincronizado sin borrar nada (rev ${cloudRevRef.current}).`,
+            infoMessage:
+              mergedFp !== cloudFp
+                ? 'Datos fusionados y sincronizados.'
+                : 'Todo al día.',
           }));
         } else {
+          lastCloudFingerprintRef.current = quickStateFingerprint(
+            stateRef.current,
+            chessStateRef.current
+          );
           setCloudSync((p) => ({
             ...p,
             signedIn: true,
@@ -796,12 +857,16 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced auto-push to Supabase when study or chess state changes
+  // Debounced auto-push to Supabase ONLY when state content actually changed
   useEffect(() => {
     const active = cloudSessionRef.current;
     if (!active || !cloudHydratedRef.current) return;
     if (suppressNextCloudPushRef.current) {
       suppressNextCloudPushRef.current = false;
+      return;
+    }
+    const fp = quickStateFingerprint(state, chessState);
+    if (fp === lastCloudFingerprintRef.current) {
       return;
     }
     const timer = window.setTimeout(() => {
@@ -816,7 +881,7 @@ export const App: React.FC = () => {
           }));
         });
       }
-    }, 1200);
+    }, 1500);
     return () => window.clearTimeout(timer);
   }, [state, chessState, runCloudPush]);
 

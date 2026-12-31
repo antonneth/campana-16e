@@ -261,12 +261,18 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
     ? `${syncInfo.tailscaleUrl}/__calendar.ics`
     : `${window.location.origin}/__calendar.ics`;
 
+  const todayDateObj = useMemo(() => parseDateKey(todayKey), [todayKey]);
+  const todayWeekdayShort = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'][
+    todayDateObj.getDay()
+  ];
+  const todayDayNumber = todayDateObj.getDate();
+
   const identityLabel = cloudSync.handle
     ? `@${cloudSync.handle}`
     : cloudSync.email || 'Conectado';
   const anyConnected = cloudSync.connected || syncInfo.connected;
   const syncLabel = cloudSync.connected
-    ? `${identityLabel} · rev ${cloudSync.revision}`
+    ? `${identityLabel} · Sincronizado`
     : syncInfo.connected
     ? 'Solo PC local'
     : cloudSync.signedIn
@@ -417,13 +423,13 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
               </div>
               <div className="text-[10px] text-[#9CA3AF]">
                 {cloudSync.lastSyncedAt
-                  ? `Sincronizado · ${new Date(
+                  ? `Al día · ${new Date(
                       cloudSync.lastSyncedAt
                     ).toLocaleTimeString('es-ES', {
                       hour: '2-digit',
                       minute: '2-digit',
-                    })} · rev ${cloudSync.revision}`
-                  : `rev ${cloudSync.revision}`}
+                    })}`
+                  : 'Sincronizado'}
               </div>
             </div>
             <span
@@ -526,9 +532,27 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
+          {/* Epic iPad / Apple Calendar Dynamic Day Icon */}
+          <div
+            className="w-9 h-9 rounded-[10px] overflow-hidden bg-white shadow-sm flex flex-col items-center shrink-0 select-none border border-black/15"
+            aria-hidden="true"
+            title={`Hoy · ${todayWeekdayShort} ${todayDayNumber}`}
+          >
+            <div className="w-full h-[13px] bg-[#E11D48] flex items-center justify-center">
+              <span className="text-[7px] font-extrabold tracking-[0.08em] text-white leading-none">
+                {todayWeekdayShort}
+              </span>
+            </div>
+            <div className="flex-1 w-full flex items-center justify-center bg-white">
+              <span className="text-[15px] font-extrabold text-[#111827] leading-none tabular-nums">
+                {todayDayNumber}
+              </span>
+            </div>
+          </div>
+
           <div className="min-w-0">
-            <div className="text-xs font-extrabold tracking-[0.12em] uppercase text-[#E6E8EC] truncate">
-              Campaña 16E
+            <div className="text-xs font-extrabold tracking-[0.08em] uppercase text-[#E6E8EC] truncate">
+              Calendario 16E
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-[#9CA3AF]">
               <span

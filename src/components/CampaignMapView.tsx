@@ -2,9 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Play,
   CheckCircle2,
-  RotateCcw,
   BookOpen,
-  Power,
   Edit3,
   Check,
   Plus,
@@ -130,13 +128,10 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
   onChangeDayLoadMode,
   onUpdateDayNote,
   onToggleBlockCompletedQuick,
-  onToggleOrganicaReserve,
-  onToggleAnaliticaSecondCall,
   onAddDailyHomework,
   onToggleDailyHomework,
   onUpdateDailyHomework,
   onDeleteDailyHomework,
-  onRecalculateSchedule,
   onUpdateBlockTimes,
   onAddExamMilestone,
   onUpdateExamMilestone,
@@ -358,43 +353,6 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
             >
               <Clock className="w-3.5 h-3.5" />
               Horarios
-            </button>
-
-            <button
-              onClick={onToggleAnaliticaSecondCall}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition ${
-                state.analiticaSecondCallActive
-                  ? 'bg-[#9333EA]/20 text-[#C084FC] border-[#9333EA]/55'
-                  : 'bg-[#1F232D] text-[#9CA3AF] border-[#262A34] hover:text-[#E6E8EC] hover:border-[#363C4A]'
-              }`}
-              title="Desactivado: del 21 ene al 3 feb solo se reparten Mates y Cristalografía de forma equilibrada"
-            >
-              <Power className="w-3.5 h-3.5" />
-              {state.analiticaSecondCallActive
-                ? 'ANA 2ª Conv: ON'
-                : 'ANA 2ª Conv: OFF'}
-            </button>
-
-            <button
-              onClick={onToggleOrganicaReserve}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition ${
-                state.organicaReserveActive
-                  ? 'bg-[#10B981]/20 text-[#10B981] border-[#10B981]/55'
-                  : 'bg-[#1F232D] text-[#9CA3AF] border-[#262A34] hover:text-[#E6E8EC] hover:border-[#363C4A]'
-              }`}
-              title="Activa o pausa bloques de Química Orgánica I entre el 21 ene y el 1 feb"
-            >
-              <Power className="w-3.5 h-3.5" />
-              {state.organicaReserveActive ? 'ORG Reserva: ON' : 'ORG Reserva: OFF'}
-            </button>
-
-            <button
-              onClick={() => onRecalculateSchedule(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1F232D] border border-[#262A34] text-xs font-semibold text-[#C9CED8] hover:text-[#E6E8EC] hover:border-[#363C4A] transition"
-              title="Restaurar reparto óptimo automático respetando bloques ya completados"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reoptimizar
             </button>
           </div>
         </div>

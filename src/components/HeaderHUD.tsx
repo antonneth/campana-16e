@@ -77,11 +77,11 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#14171E] border-b border-[#262A34]">
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 h-18 py-3.5 grid grid-cols-[auto_1fr_auto] items-center gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2 lg:gap-4">
         {/* Left: URV + Campaign Mark */}
         <button
           onClick={() => onSelectTab('doctrina')}
-          className="flex items-center gap-3.5 text-left group shrink-0"
+          className="flex items-center gap-3 text-left group shrink-0"
           title="Propósito y Doctrina"
         >
           <img
@@ -92,7 +92,7 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
               (e.currentTarget as HTMLImageElement).style.display = 'none';
             }}
           />
-          <div className="hidden sm:flex flex-col leading-tight">
+          <div className="hidden xl:flex flex-col leading-tight">
             <span className="text-xs font-extrabold tracking-[0.14em] text-[#E6E8EC] uppercase">
               CAMPAÑA 16E
             </span>
@@ -104,16 +104,16 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
           </div>
         </button>
 
-        {/* Center: Clean Spacious Navigation */}
+        {/* Center: Clean Spacious Flex Navigation (no PC scrollbar) */}
         {!focusGuardMinimal ? (
-          <nav className="flex items-center justify-center gap-1.5 sm:gap-3 overflow-x-auto scrollbar-none">
+          <nav className="flex flex-1 items-center justify-center gap-1 lg:gap-1.5 min-w-0 overflow-x-auto lg:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id)}
-                  className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-[13px] tracking-wide transition whitespace-nowrap ${
+                  className={`relative shrink-0 inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-2 rounded-full text-xs tracking-wide transition whitespace-nowrap ${
                     isActive
                       ? 'bg-[#1F232D] text-[#E6E8EC] font-bold border border-[#343A48]'
                       : 'text-[#9CA3AF] font-medium hover:text-[#E6E8EC] hover:bg-[#181B22]'
@@ -122,7 +122,7 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
                   <span>{item.label}</span>
                   {item.doneBadge && (
                     <span
-                      className="w-2 h-2 rounded-full bg-[#10B981] shrink-0"
+                      className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"
                       title="Actividad completada hoy"
                     />
                   )}
@@ -131,17 +131,17 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
             })}
           </nav>
         ) : (
-          <div className="text-center text-xs font-semibold tracking-widest uppercase text-[#9CA3AF]">
+          <div className="flex-1 text-center text-xs font-semibold tracking-widest uppercase text-[#9CA3AF]">
             Modo Focus
           </div>
         )}
 
         {/* Right: Daily Emerald Counter + Sound Toggle + Capsule Focus Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 lg:gap-2.5 shrink-0">
           {todayCompletedEventsCount > 0 && !focusGuardMinimal && (
             <button
               onClick={() => onSelectTab('mapa')}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/45 text-xs font-bold text-[#10B981] hover:bg-[#10B981]/25 transition"
+              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/45 text-xs font-bold text-[#10B981] hover:bg-[#10B981]/25 transition whitespace-nowrap"
               title="Tareas completadas hoy (sincronizadas con el Calendario)"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -152,7 +152,7 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
           {!focusGuardMinimal && (
             <button
               onClick={onOpenChessWorld}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border transition whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition whitespace-nowrap ${
                 chessPadlock.unlocked
                   ? 'bg-white border-white text-[#0F1115] hover:bg-[#F3F4F8]'
                   : 'bg-[#181B22] border-[#2B3140] text-[#9CA3AF] hover:text-[#E6E8EC] hover:border-[#3A4254]'
@@ -165,7 +165,7 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
                 <Lock className="w-3.5 h-3.5 shrink-0" />
               )}
               <span>♟</span>
-              <span className="hidden sm:inline">Ajedrez</span>
+              <span className="hidden lg:inline">Ajedrez</span>
               {!chessPadlock.unlocked && chessPadlock.totalBlocks > 0 && (
                 <span className="text-[10px] font-semibold opacity-80 tabular-nums">
                   {chessPadlock.completedCount}/{chessPadlock.totalBlocks}
@@ -176,7 +176,7 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
 
           <button
             onClick={onToggleMute}
-            className="p-2.5 rounded-full bg-[#181B22] border border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC] hover:border-[#363C4A] transition"
+            className="p-2 rounded-full bg-[#181B22] border border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC] hover:border-[#363C4A] transition shrink-0"
             title={state.soundMuted ? 'Activar sonido' : 'Silenciar sonido'}
             aria-label="Alternar sonido"
           >
@@ -189,7 +189,7 @@ export const HeaderHUD: React.FC<HeaderHUDProps> = ({
 
           <button
             onClick={() => onSelectTab('batalla')}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold tracking-wide transition ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold tracking-wide transition whitespace-nowrap shrink-0 ${
               hasRunningMission
                 ? 'bg-[#10B981] text-[#052E1F] hover:bg-[#34D399]'
                 : 'bg-[#E6E8EC] text-[#0F1115] hover:bg-[#F3F4F8]'
