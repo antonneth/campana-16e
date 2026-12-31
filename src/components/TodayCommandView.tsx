@@ -20,7 +20,13 @@ import {
   PurposeAltarConfig,
 } from '../types/campaign';
 import { SUN_TZU_FIVE_FACTORS } from '../data/initialData';
-import { formatLocalDateKey, parseDateKey } from '../utils/rankSystem';
+import {
+  formatLocalDateKey,
+  getAgendaCategoryMeta,
+  getMilestoneAccentHex,
+  isOfficialExamMilestone,
+  parseDateKey,
+} from '../utils/rankSystem';
 import { CAMPAIGN_END_KEY, CAMPAIGN_START_KEY } from '../utils/scheduleGenerator';
 import { DailyChessPadlockStatus } from '../utils/chessPadlock';
 import { PurposeAltarPanel } from './PurposeAltarPanel';
@@ -104,7 +110,18 @@ export const TodayCommandView: React.FC<TodayCommandViewProps> = ({
   );
 
   const todayExams = useMemo(
-    () => state.examMilestones.filter((e) => e.dateKey === commandDateKey),
+    () =>
+      state.examMilestones.filter(
+        (e) => e.dateKey === commandDateKey && isOfficialExamMilestone(e)
+      ),
+    [state.examMilestones, commandDateKey]
+  );
+
+  const todayAgendaEvents = useMemo(
+    () =>
+      state.examMilestones.filter(
+        (e) => e.dateKey === commandDateKey && !isOfficialExamMilestone(e)
+      ),
     [state.examMilestones, commandDateKey]
   );
 
@@ -213,7 +230,7 @@ export const TodayCommandView: React.FC<TodayCommandViewProps> = ({
           </div>
         </div>
 
-        {/* Exam Alert if Today is Exam Day */}
+        {/* Exam Alert ONLY if Today has an Official Exam */}
         {todayExams.length > 0 && (
           <div className="p-5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/50 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
@@ -225,6 +242,43 @@ export const TodayCommandView: React.FC<TodayCommandViewProps> = ({
                   .map((e) => `${e.timeLabel} · ${e.subjectName} (${e.callLabel})`)
                   .join('  |  ')}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Calm Agenda Banner for Normal Events (Classes, Trips, Reminders) */}
+        {todayAgendaEvents.length > 0 && (
+          <div className="p-4 rounded-xl bg-[#14171E] border border-[#2B3240] space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9CA3AF]">
+              Agenda de hoy ({todayAgendaEvents.length})
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              {todayAgendaEvents.map((ev) => {
+                const subj = subjectMap.get(ev.subjectId);
+                const catMeta = getAgendaCategoryMeta(ev.eventCategory);
+                const accent = getMilestoneAccentHex(ev, subj?.accentHex);
+                return (
+                  <div
+                    key={ev.id}
+                    className="px-3.5 py-2 rounded-xl bg-[#181B22] border border-[#262A34] flex items-center gap-2.5"
+                    style={{ borderLeftWidth: 3, borderLeftColor: accent }}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#E6E8EC]">
+                        {ev.callLabel}
+                      </div>
+                      <div className="text-[11px] text-[#9CA3AF]">
+                        {ev.timeLabel}
+                        {ev.endTimeLabel ? `–${ev.endTimeLabel}` : ''}
+                        {' · '}
+                        {catMeta.label}
+                        {subj ? ` · ${subj.shortCode}` : ''}
+                        {ev.location ? ` · ${ev.location}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

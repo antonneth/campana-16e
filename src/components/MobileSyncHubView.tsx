@@ -39,7 +39,14 @@ import {
   SUPABASE_OAUTH_CALLBACK_URL,
 } from '../utils/supabaseCloudSync';
 import { parseProgressBackupFile } from '../utils/syncSafety';
-import { formatLocalDateKey, parseDateKey } from '../utils/rankSystem';
+import {
+  detectSubjectIdFromText,
+  formatLocalDateKey,
+  getAgendaCategoryMeta,
+  getMilestoneAccentHex,
+  isOfficialExamMilestone,
+  parseDateKey,
+} from '../utils/rankSystem';
 import { QuickEventSheet } from './QuickEventSheet';
 
 export interface SyncStatusInfo {
@@ -191,6 +198,32 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
   const selectedDayCompletedCount = (state.completedActivities || []).filter(
     (a) => a.dateKey === selectedDateKey
   ).length;
+
+  const selectedDaySubjectIds = useMemo(() => {
+    if (!selectedDayPlan || selectedDayPlan.loadMode === 'OFF') {
+      return new Set<string>();
+    }
+    return new Set(
+      selectedDayPlan.blocks.filter((b) => b.enabled).map((b) => b.subjectId)
+    );
+  }, [selectedDayPlan]);
+
+  const orderedSubjectsForDay = useMemo(() => {
+    return [...state.subjects].sort((a, b) => {
+      const aToday = selectedDaySubjectIds.has(a.subjectId) ? 0 : 1;
+      const bToday = selectedDaySubjectIds.has(b.subjectId) ? 0 : 1;
+      return aToday - bToday;
+    });
+  }, [state.subjects, selectedDaySubjectIds]);
+
+  const submitQuickMobileHomework = () => {
+    const clean = hwDraft.trim();
+    if (!clean) return;
+    const autoSubj =
+      hwSubj || detectSubjectIdFromText(clean, state.subjects) || undefined;
+    onAddHomework(selectedDateKey, clean, autoSubj);
+    setHwDraft('');
+  };
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -685,10 +718,10 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
                               key={ev.id}
                               className="w-1.5 h-1.5 rounded-full"
                               style={{
-                                backgroundColor:
-                                  ev.callType === 'second_target'
-                                    ? '#EF4444'
-                                    : s?.accentHex || '#60A5FA',
+                                backgroundColor: getMilestoneAccentHex(
+                                  ev,
+                                  s?.accentHex
+                                ),
                               }}
                             />
                           );
@@ -739,16 +772,21 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
                 ) : (
                   selectedDayEvents.map((ev) => {
                     const subj = subjectMap.get(ev.subjectId);
+                    const official = isOfficialExamMilestone(ev);
+                    const catMeta = getAgendaCategoryMeta(ev.eventCategory);
+                    const accent = getMilestoneAccentHex(ev, subj?.accentHex);
+                    const tagText = official
+                      ? 'Examen'
+                      : subj
+                      ? `${catMeta.label} · ${subj.shortCode}`
+                      : catMeta.label;
                     return (
                       <div
                         key={ev.id}
                         className="p-3 rounded-xl bg-[#12151B] border border-[#262A34] flex items-center justify-between gap-3"
                         style={{
                           borderLeftWidth: 4,
-                          borderLeftColor:
-                            ev.callType === 'second_target'
-                              ? '#EF4444'
-                              : subj?.accentHex || '#60A5FA',
+                          borderLeftColor: accent,
                         }}
                       >
                         <button
@@ -756,13 +794,14 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
                           className="text-left flex-1 min-w-0"
                         >
                           <div className="text-xs font-bold text-[#E6E8EC] truncate">
-                            {ev.eventKind === 'event'
-                              ? ev.callLabel
-                              : `${ev.shortCode} · ${ev.callLabel}`}
+                            {official
+                              ? `${ev.shortCode} · ${ev.subjectName}`
+                              : ev.callLabel}
                           </div>
-                          <div className="text-[11px] text-[#9CA3AF]">
+                          <div className="text-[11px] text-[#9CA3AF] truncate">
                             {ev.timeLabel}
-                            {ev.endTimeLabel ? ` – ${ev.endTimeLabel}` : ''}
+                            {ev.endTimeLabel ? `–${ev.endTimeLabel}` : ''}
+                            {` · ${tagText}`}
                             {ev.location ? ` · ${ev.location}` : ''}
                           </div>
                         </button>
@@ -836,28 +875,40 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
                     Deberes ({selectedDayHw.filter((h) => h.done).length}/
                     {selectedDayHw.length})
                   </div>
-                  {selectedDayHw.map((hw) => (
-                    <button
-                      key={hw.id}
-                      onClick={() => onToggleHomework(selectedDateKey, hw.id)}
-                      className={`w-full p-2.5 rounded-xl border flex items-center gap-2.5 text-left text-xs ${
-                        hw.done
-                          ? 'bg-[#10B981]/10 border-[#10B981]/45 text-[#10B981] line-through'
-                          : 'bg-[#12151B] border-[#262A34] text-[#E6E8EC]'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                  {selectedDayHw.map((hw) => {
+                    const hs = hw.subjectId ? subjectMap.get(hw.subjectId) : undefined;
+                    return (
+                      <button
+                        key={hw.id}
+                        onClick={() => onToggleHomework(selectedDateKey, hw.id)}
+                        className={`w-full p-2.5 rounded-xl border flex items-center gap-2.5 text-left text-xs ${
                           hw.done
-                            ? 'bg-[#10B981] border-[#10B981] text-[#052E1F]'
-                            : 'border-[#4B5563]'
+                            ? 'bg-[#10B981]/10 border-[#10B981]/45 text-[#10B981] line-through'
+                            : 'bg-[#12151B] border-[#262A34] text-[#E6E8EC]'
                         }`}
                       >
-                        {hw.done && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </span>
-                      <span className="truncate flex-1">{hw.title}</span>
-                    </button>
-                  ))}
+                        <span
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            hw.done
+                              ? 'bg-[#10B981] border-[#10B981] text-[#052E1F]'
+                              : 'border-[#4B5563]'
+                          }`}
+                        >
+                          {hw.done && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </span>
+                        <span className="truncate flex-1">{hw.title}</span>
+                        {hs && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181B22] border border-[#262A34] text-[10px] font-bold text-[#E6E8EC] shrink-0 no-underline">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: hs.accentHex }}
+                            />
+                            {hs.shortCode}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -880,16 +931,24 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
             ) : (
               upcomingEvents.map((ev) => {
                 const subj = subjectMap.get(ev.subjectId);
+                const official = isOfficialExamMilestone(ev);
+                const catMeta = getAgendaCategoryMeta(ev.eventCategory);
+                const accent = getMilestoneAccentHex(ev, subj?.accentHex);
+                const tagText = official
+                  ? ev.callLabel
+                  : [
+                      subj ? `${catMeta.label} · ${subj.shortCode}` : catMeta.label,
+                      ev.location || ev.notes || '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
                 return (
                   <div
                     key={ev.id}
                     className="p-4 rounded-2xl bg-[#181B22] border border-[#262A34] flex items-center justify-between gap-3"
                     style={{
                       borderLeftWidth: 4,
-                      borderLeftColor:
-                        ev.callType === 'second_target'
-                          ? '#EF4444'
-                          : subj?.accentHex || '#60A5FA',
+                      borderLeftColor: accent,
                     }}
                   >
                     <button
@@ -898,14 +957,15 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
                     >
                       <div className="text-[11px] font-bold text-[#9CA3AF]">
                         {formatShortDateEs(ev.dateKey)} · {ev.timeLabel}
+                        {ev.endTimeLabel ? `–${ev.endTimeLabel}` : ''}
                       </div>
                       <div className="text-sm font-extrabold text-[#E6E8EC] truncate">
-                        {ev.eventKind === 'event'
-                          ? ev.callLabel
-                          : `${ev.shortCode} · ${ev.subjectName}`}
+                        {official
+                          ? `${ev.shortCode} · ${ev.subjectName}`
+                          : ev.callLabel}
                       </div>
                       <div className="text-xs text-[#9CA3AF] truncate">
-                        {ev.eventKind === 'event' ? ev.notes || ev.location || '' : ev.callLabel}
+                        {tagText}
                       </div>
                     </button>
                     <div className="flex items-center gap-1 shrink-0">
@@ -918,12 +978,14 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        onClick={() => onDeleteEvent(ev.id)}
-                        className="p-2 rounded-full bg-[#12151B] text-[#6B7280] hover:text-[#EF4444]"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {!official && (
+                        <button
+                          onClick={() => onDeleteEvent(ev.id)}
+                          className="p-2 rounded-full bg-[#12151B] text-[#6B7280] hover:text-[#EF4444]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -943,45 +1005,64 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
               </h2>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#181B22] border border-[#262A34] space-y-2.5">
-              <input
-                type="text"
-                value={hwDraft}
-                onChange={(e) => setHwDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && hwDraft.trim()) {
-                    onAddHomework(selectedDateKey, hwDraft, hwSubj || undefined);
-                    setHwDraft('');
-                    setHwSubj('');
-                  }
-                }}
-                placeholder="Añadir deber rápido..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
-              />
+            <div className="p-3.5 rounded-2xl bg-[#181B22] border border-[#262A34] space-y-3">
               <div className="flex items-center gap-2">
-                <select
-                  value={hwSubj}
-                  onChange={(e) => setHwSubj(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC]"
-                >
-                  <option value="">Asignatura (opcional)</option>
-                  {state.subjects.map((s) => (
-                    <option key={s.subjectId} value={s.subjectId}>
-                      {s.shortCode} · {s.subjectName}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => {
-                    if (!hwDraft.trim()) return;
-                    onAddHomework(selectedDateKey, hwDraft, hwSubj || undefined);
-                    setHwDraft('');
-                    setHwSubj('');
+                <input
+                  type="text"
+                  value={hwDraft}
+                  onChange={(e) => setHwDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && hwDraft.trim()) {
+                      submitQuickMobileHomework();
+                    }
                   }}
-                  className="px-4 py-2 rounded-full bg-[#10B981] text-[#052E1F] text-xs font-extrabold"
+                  placeholder="Añadir deber (ej. Problemas tema 4)..."
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
+                />
+                <button
+                  onClick={submitQuickMobileHomework}
+                  className="px-4 py-2.5 rounded-full bg-[#10B981] text-[#052E1F] text-xs font-extrabold shrink-0"
                 >
                   Añadir
                 </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHwSubj('')}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                    hwSubj === ''
+                      ? 'bg-[#E6E8EC] border-[#E6E8EC] text-[#0F1115]'
+                      : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF]'
+                  }`}
+                >
+                  General
+                </button>
+                {orderedSubjectsForDay.map((s) => {
+                  const active = hwSubj === s.subjectId;
+                  const isTodaySubj = selectedDaySubjectIds.has(s.subjectId);
+                  return (
+                    <button
+                      key={s.subjectId}
+                      type="button"
+                      onClick={() => setHwSubj(s.subjectId)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                        active
+                          ? 'bg-[#1F232D] text-[#E6E8EC]'
+                          : isTodaySubj
+                          ? 'bg-[#14171E] border-[#363C4A] text-[#E6E8EC]'
+                          : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF]'
+                      }`}
+                      style={active ? { borderColor: s.accentHex } : undefined}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: s.accentHex }}
+                      />
+                      {s.shortCode}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

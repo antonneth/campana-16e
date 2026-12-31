@@ -92,6 +92,12 @@ export interface SubjectConfig {
 
 export type ExamCallType = 'first' | 'second_target' | 'second_reserve';
 
+export type AgendaEventCategory =
+  | 'general'
+  | 'clase'
+  | 'importante'
+  | 'deberes';
+
 export interface ExamMilestone {
   id: string;
   dateKey: string;
@@ -107,6 +113,7 @@ export interface ExamMilestone {
   notes?: string;
   location?: string;
   eventKind?: 'exam' | 'event';
+  eventCategory?: AgendaEventCategory;
   externalSource?: 'google' | 'ics';
 }
 

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  X,
   Calendar,
   Clock,
   MapPin,
@@ -8,8 +7,17 @@ import {
   Download,
   Trash2,
 } from 'lucide-react';
-import { ExamCallType, ExamMilestone, SubjectConfig } from '../types/campaign';
+import {
+  AgendaEventCategory,
+  ExamMilestone,
+  SubjectConfig,
+} from '../types/campaign';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../utils/calendarIcs';
+import {
+  detectSubjectIdFromText,
+  getAgendaCategoryMeta,
+  isOfficialExamMilestone,
+} from '../utils/rankSystem';
 
 interface QuickEventSheetProps {
   isOpen: boolean;
@@ -20,6 +28,13 @@ interface QuickEventSheetProps {
   onSave: (event: ExamMilestone) => void;
   onDelete?: (eventId: string) => void;
 }
+
+const EVENT_CATEGORIES: AgendaEventCategory[] = [
+  'general',
+  'clase',
+  'importante',
+  'deberes',
+];
 
 export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
   isOpen,
@@ -33,76 +48,103 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
   const [title, setTitle] = useState('');
   const [dateKey, setDateKey] = useState(initialDateKey);
   const [allDay, setAllDay] = useState(false);
-  const [startTime, setStartTime] = useState('15:30');
-  const [endTime, setEndTime] = useState('17:00');
-  const [eventKind, setEventKind] = useState<'event' | 'exam'>('event');
-  const [callType, setCallType] = useState<ExamCallType>('first');
+  const [startTime, setStartTime] = useState('16:00');
+  const [endTime, setEndTime] = useState('17:30');
+  const [category, setCategory] = useState<AgendaEventCategory>('general');
   const [subjectId, setSubjectId] = useState<string>('general');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
-  const [badge, setBadge] = useState('');
+
+  const isEditingOfficialExam = Boolean(
+    editingEvent && isOfficialExamMilestone(editingEvent)
+  );
 
   useEffect(() => {
     if (!isOpen) return;
     if (editingEvent) {
-      setTitle(editingEvent.callLabel || editingEvent.subjectName);
+      const official = isOfficialExamMilestone(editingEvent);
+      setTitle(
+        official
+          ? editingEvent.subjectName
+          : editingEvent.callLabel || editingEvent.subjectName
+      );
       setDateKey(editingEvent.dateKey);
       setAllDay(Boolean(editingEvent.allDay));
       setStartTime(
         editingEvent.allDay || !editingEvent.timeLabel.includes(':')
-          ? '15:30'
+          ? '16:00'
           : editingEvent.timeLabel.slice(0, 5)
       );
-      setEndTime(editingEvent.endTimeLabel || '17:00');
-      setEventKind(editingEvent.eventKind || 'exam');
-      setCallType(editingEvent.callType);
+      setEndTime(editingEvent.endTimeLabel || '17:30');
+      setCategory(editingEvent.eventCategory || 'general');
       setSubjectId(editingEvent.subjectId || 'general');
       setLocation(editingEvent.location || '');
       setNotes(editingEvent.notes || '');
-      setBadge(editingEvent.specialBadge || '');
     } else {
       setTitle('');
       setDateKey(initialDateKey);
       setAllDay(false);
-      setStartTime('15:30');
-      setEndTime('17:00');
-      setEventKind('event');
-      setCallType('first');
+      setStartTime('16:00');
+      setEndTime('17:30');
+      setCategory('general');
       setSubjectId('general');
       setLocation('');
       setNotes('');
-      setBadge('');
     }
   }, [isOpen, initialDateKey, editingEvent]);
 
   if (!isOpen) return null;
 
-  const selectedSubj = subjects.find((s) => s.subjectId === subjectId);
+  const effectiveSubjectId =
+    subjectId !== 'general'
+      ? subjectId
+      : detectSubjectIdFromText(title, subjects) || 'general';
+  const selectedSubj = subjects.find((s) => s.subjectId === effectiveSubjectId);
+  const catMeta = getAgendaCategoryMeta(category);
 
   const buildPayload = (): ExamMilestone => {
-    const cleanTitle = title.trim() || selectedSubj?.subjectName || 'Evento';
+    if (isEditingOfficialExam && editingEvent) {
+      return {
+        ...editingEvent,
+        dateKey,
+        timeLabel: allDay ? 'Todo el día' : startTime || editingEvent.timeLabel,
+        endTimeLabel: allDay ? undefined : endTime || undefined,
+        allDay,
+        location: location.trim() || undefined,
+        notes: notes.trim() || undefined,
+      };
+    }
+
+    const cleanTitle =
+      title.trim() ||
+      (selectedSubj
+        ? `${catMeta.label} · ${selectedSubj.shortCode}`
+        : catMeta.label);
+
     return {
-      id: editingEvent?.id || `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      id:
+        editingEvent?.id ||
+        `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       dateKey,
-      timeLabel: allDay ? 'Todo el día' : startTime || '15:30',
+      timeLabel: allDay ? 'Todo el día' : startTime || '16:00',
       endTimeLabel: allDay ? undefined : endTime || undefined,
       allDay,
       subjectId: selectedSubj?.subjectId || 'general',
-      subjectName: selectedSubj?.subjectName || cleanTitle,
-      shortCode: selectedSubj?.shortCode || 'EVT',
+      subjectName: selectedSubj?.subjectName || catMeta.label,
+      shortCode: selectedSubj?.shortCode || catMeta.label.toUpperCase(),
       callLabel: cleanTitle,
-      callType,
-      specialBadge: badge.trim() || undefined,
+      callType: 'first',
       notes: notes.trim() || undefined,
       location: location.trim() || undefined,
-      eventKind,
+      eventKind: 'event',
+      eventCategory: category,
       externalSource: editingEvent?.externalSource,
     };
   };
 
   const handleSave = () => {
     if (!dateKey) return;
-    if (!title.trim() && !selectedSubj) return;
+    if (!title.trim() && !selectedSubj && !isEditingOfficialExam) return;
     onSave(buildPayload());
     onClose();
   };
@@ -116,7 +158,7 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
         className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#181B22] border border-[#2C313E] overflow-hidden shadow-2xl max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* iPad / Google Calendar style top bar */}
+        {/* Top bar */}
         <div className="px-5 py-4 border-b border-[#262A34] flex items-center justify-between gap-3 shrink-0">
           <button
             onClick={onClose}
@@ -125,7 +167,11 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
             Cancelar
           </button>
           <h2 className="text-sm font-extrabold text-[#E6E8EC] tracking-wide">
-            {editingEvent ? 'Editar evento' : 'Nuevo evento'}
+            {isEditingOfficialExam
+              ? 'Horario / aula de examen'
+              : editingEvent
+              ? 'Editar evento'
+              : 'Añadir a la agenda'}
           </h2>
           <button
             onClick={handleSave}
@@ -137,10 +183,11 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
 
         {/* Scrollable Body */}
         <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
-          {/* Big Title Field (iPad style) */}
+          {/* Title Field */}
           <input
             type="text"
             autoFocus
+            disabled={isEditingOfficialExam}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -149,44 +196,44 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
                 handleSave();
               }
             }}
-            placeholder="Añadir título (ej. Tutoría, Dentista, Simulacro...)"
-            className="w-full px-4 py-3.5 rounded-2xl bg-[#12151B] border border-[#262A34] text-base font-bold text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981]"
+            placeholder="Título (ej. Clase con el profesor, Sagrada Familia...)"
+            className="w-full px-4 py-3.5 rounded-2xl bg-[#12151B] border border-[#262A34] text-base font-bold text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981] disabled:opacity-70"
           />
 
-          {/* Event Kind Selector */}
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['event', 'first', 'Evento'],
-                ['exam', 'first', 'Examen 1ª'],
-                ['exam', 'second_target', 'Examen 2ª'],
-                ['exam', 'second_reserve', 'Reserva'],
-              ] as const
-            ).map(([k, ct, label]) => {
-              const active = eventKind === k && callType === ct;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    setEventKind(k);
-                    setCallType(ct);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition ${
-                    active
-                      ? ct === 'second_target'
-                        ? 'bg-[#EF4444] border-[#EF4444] text-white'
-                        : 'bg-[#E6E8EC] border-[#E6E8EC] text-[#0F1115]'
-                      : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          {/* Clean Agenda Categories (NO Exam buttons!) */}
+          {!isEditingOfficialExam && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                Tipo
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {EVENT_CATEGORIES.map((cat) => {
+                  const meta = getAgendaCategoryMeta(cat);
+                  const active = category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategory(cat)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition ${
+                        active
+                          ? 'bg-[#E6E8EC] border-[#E6E8EC] text-[#0F1115]'
+                          : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC]'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: meta.accentHex }}
+                      />
+                      {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
-          {/* Date & Time Grouped Card (iPad Calendar feel) */}
+          {/* Date & Time Grouped Card */}
           <div className="rounded-2xl bg-[#12151B] border border-[#262A34] divide-y divide-[#262A34]">
             <div className="px-4 py-3.5 flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#E6E8EC]">
@@ -244,51 +291,49 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
             )}
           </div>
 
-          {/* Subject / Color Picker Chips */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-              Asignatura / Color
+          {/* Subject Picker Chips (optional for events / classes / homework) */}
+          {!isEditingOfficialExam && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                Asignatura (opcional)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSubjectId('general')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                    subjectId === 'general'
+                      ? 'bg-[#E6E8EC] border-[#E6E8EC] text-[#0F1115]'
+                      : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF]'
+                  }`}
+                >
+                  Ninguna
+                </button>
+                {subjects.map((s) => {
+                  const active = subjectId === s.subjectId;
+                  return (
+                    <button
+                      key={s.subjectId}
+                      type="button"
+                      onClick={() => setSubjectId(s.subjectId)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                        active
+                          ? 'bg-[#1F232D] text-[#E6E8EC]'
+                          : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC]'
+                      }`}
+                      style={active ? { borderColor: s.accentHex } : undefined}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: s.accentHex }}
+                      />
+                      {s.shortCode}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSubjectId('general')}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                  subjectId === 'general'
-                    ? 'bg-[#E6E8EC] border-[#E6E8EC] text-[#0F1115]'
-                    : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF]'
-                }`}
-              >
-                General
-              </button>
-              {subjects.map((s) => {
-                const active = subjectId === s.subjectId;
-                return (
-                  <button
-                    key={s.subjectId}
-                    type="button"
-                    onClick={() => setSubjectId(s.subjectId)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                      active
-                        ? 'bg-[#1F232D] text-[#E6E8EC]'
-                        : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC]'
-                    }`}
-                    style={
-                      active
-                        ? { borderColor: s.accentHex }
-                        : undefined
-                    }
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: s.accentHex }}
-                    />
-                    {s.shortCode}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
 
           {/* Location & Notes */}
           <div className="space-y-2.5">
@@ -298,7 +343,7 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="Ubicación (opcional, ej. Aula 204)"
+                placeholder="Ubicación (opcional, ej. Despacho / Aula / Barcelona)"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981]"
               />
             </div>
@@ -307,7 +352,7 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Notas o recordatorio..."
+              placeholder="Notas o detalles..."
               className="w-full px-4 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981] resize-none"
             />
           </div>
@@ -330,7 +375,9 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
                 onClick={() =>
                   downloadIcsFile(
                     [buildPayload()],
-                    `${(title || 'evento').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`
+                    `${(title || 'evento')
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')}.ics`
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#12151B] border border-[#262A34] text-[11px] font-bold text-[#E6E8EC] hover:border-[#10B981] transition"
@@ -340,7 +387,7 @@ export const QuickEventSheet: React.FC<QuickEventSheetProps> = ({
               </button>
             </div>
 
-            {editingEvent && onDelete && (
+            {editingEvent && onDelete && !isEditingOfficialExam && (
               <button
                 type="button"
                 onClick={() => {

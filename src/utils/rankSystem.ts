@@ -1,8 +1,76 @@
 import {
+  AgendaEventCategory,
   CampaignState,
   DaySchedulePlan,
   ExamMilestone,
+  SubjectConfig,
 } from '../types/campaign';
+
+export function isOfficialExamMilestone(m: ExamMilestone): boolean {
+  return (
+    m.eventKind !== 'event' &&
+    m.subjectId !== 'general' &&
+    m.shortCode !== 'EVT'
+  );
+}
+
+export function getAgendaCategoryMeta(cat?: AgendaEventCategory): {
+  id: AgendaEventCategory;
+  label: string;
+  accentHex: string;
+} {
+  switch (cat) {
+    case 'clase':
+      return { id: 'clase', label: 'Clase', accentHex: '#38BDF8' };
+    case 'importante':
+      return { id: 'importante', label: 'Importante', accentHex: '#F59E0B' };
+    case 'deberes':
+      return { id: 'deberes', label: 'Deberes', accentHex: '#10B981' };
+    case 'general':
+    default:
+      return { id: 'general', label: 'General', accentHex: '#60A5FA' };
+  }
+}
+
+export function getMilestoneAccentHex(
+  m: ExamMilestone,
+  subjectAccentHex?: string
+): string {
+  if (isOfficialExamMilestone(m)) {
+    return m.callType === 'second_target'
+      ? '#EF4444'
+      : subjectAccentHex || '#E6E8EC';
+  }
+  if (subjectAccentHex && m.subjectId !== 'general') {
+    return subjectAccentHex;
+  }
+  return getAgendaCategoryMeta(m.eventCategory).accentHex;
+}
+
+export function detectSubjectIdFromText(
+  text: string,
+  subjects: SubjectConfig[]
+): string | undefined {
+  const norm = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const rules: Array<[RegExp, string]> = [
+    [/\b(mates|matematicas|mat|calculo|derivad|integral)\b/, 'matematicas'],
+    [/\b(termo|termodinamica|ttp|transporte|gibbs|entalpia)\b/, 'termodinamica'],
+    [/\b(cristal|cristalografia|cris|simetria|estereograf)\b/, 'cristalografia'],
+    [/\b(organica|org|mecanismo|sintesis)\b/, 'organica'],
+    [/\b(inorganica|ino)\b/, 'inorganica'],
+    [/\b(biologia|bio|celula)\b/, 'biologia'],
+    [/\b(analitica|ana|valoracion|redox|edta)\b/, 'analitica'],
+  ];
+  for (const [re, id] of rules) {
+    if (re.test(norm) && subjects.some((s) => s.subjectId === id)) {
+      return id;
+    }
+  }
+  return undefined;
+}
 
 export interface CampaignRank {
   id: string;
@@ -107,10 +175,11 @@ export function getNextUpcomingExam(
   milestones: ExamMilestone[],
   todayKey = formatLocalDateKey()
 ): ExamMilestone | null {
-  const upcoming = milestones
+  const officialOnly = milestones.filter(isOfficialExamMilestone);
+  const upcoming = officialOnly
     .filter((m) => m.dateKey >= todayKey)
     .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-  return upcoming[0] || milestones[milestones.length - 1] || null;
+  return upcoming[0] || officialOnly[officialOnly.length - 1] || null;
 }
 
 /** Counts unique conquered exercises + mastered/summarized book chapters (Biología/Termo) */

@@ -24,7 +24,14 @@ import {
 } from '../types/campaign';
 import { buildGoogleCalendarUrl } from '../utils/calendarIcs';
 import { QuickEventSheet } from './QuickEventSheet';
-import { formatLocalDateKey, parseDateKey } from '../utils/rankSystem';
+import {
+  detectSubjectIdFromText,
+  formatLocalDateKey,
+  getAgendaCategoryMeta,
+  getMilestoneAccentHex,
+  isOfficialExamMilestone,
+  parseDateKey,
+} from '../utils/rankSystem';
 import {
   CAMPAIGN_END_KEY,
   CAMPAIGN_START_KEY,
@@ -252,7 +259,24 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
     state.dailyHomework?.[selectedDateKey] || [];
   const selectedDayHwDone = selectedDayHomework.filter((h) => h.done).length;
   const isSelectedDoubleCombat =
-    selectedExams.filter((e) => e.callType === 'first').length >= 2;
+    selectedExams.filter(
+      (e) => isOfficialExamMilestone(e) && e.callType === 'first'
+    ).length >= 2;
+
+  const selectedDaySubjectIds = useMemo(() => {
+    if (!selectedPlan || selectedPlan.loadMode === 'OFF') return new Set<string>();
+    return new Set(
+      selectedPlan.blocks.filter((b) => b.enabled).map((b) => b.subjectId)
+    );
+  }, [selectedPlan]);
+
+  const orderedSubjectsForDay = useMemo(() => {
+    return [...state.subjects].sort((a, b) => {
+      const aToday = selectedDaySubjectIds.has(a.subjectId) ? 0 : 1;
+      const bToday = selectedDaySubjectIds.has(b.subjectId) ? 0 : 1;
+      return aToday - bToday;
+    });
+  }, [state.subjects, selectedDaySubjectIds]);
 
   const formatShortTime = (iso?: string): string => {
     if (!iso) return '';
@@ -267,19 +291,21 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
     const clean = hwTitle.trim();
     if (!clean) return;
     const mins = hwMinutes ? Number(hwMinutes) : undefined;
+    const finalSubjId =
+      hwSubjectId || detectSubjectIdFromText(clean, state.subjects) || undefined;
     if (editingHomeworkId) {
       onUpdateDailyHomework(
         selectedDateKey,
         editingHomeworkId,
         clean,
-        hwSubjectId || undefined,
+        finalSubjId,
         mins && Number.isFinite(mins) ? mins : undefined
       );
     } else {
       onAddDailyHomework(
         selectedDateKey,
         clean,
-        hwSubjectId || undefined,
+        finalSubjId,
         mins && Number.isFinite(mins) ? mins : undefined
       );
     }
@@ -589,12 +615,15 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
               const isSelected = dateKey === selectedDateKey;
               const isToday = dateKey === initialSelected;
 
-              const hasSecondTarget = dayExams.some(
+              const dayOfficialExams = dayExams.filter(isOfficialExamMilestone);
+              const hasSecondTarget = dayOfficialExams.some(
                 (e) => e.callType === 'second_target'
               );
-              const hasFirstCall = dayExams.some((e) => e.callType === 'first');
+              const hasFirstCall = dayOfficialExams.some(
+                (e) => e.callType === 'first'
+              );
               const isDoubleCombat =
-                dayExams.filter((e) => e.callType === 'first').length >= 2;
+                dayOfficialExams.filter((e) => e.callType === 'first').length >= 2;
 
               const enabledBlocks = plan
                 ? plan.blocks.filter((b) => b.enabled)
@@ -683,16 +712,25 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
 
                     {dayExams.map((ex) => {
                       const exSubj = subjectMap.get(ex.subjectId);
+                      const official = isOfficialExamMilestone(ex);
+                      const accent = getMilestoneAccentHex(ex, exSubj?.accentHex);
+                      const chipText = official
+                        ? `${ex.timeLabel} ${ex.shortCode}`
+                        : ex.allDay
+                        ? ex.callLabel
+                        : `${ex.timeLabel} ${ex.callLabel}`;
                       return (
                         <div
                           key={ex.id}
-                          style={{
-                            borderColor: exSubj?.accentHex || '#E6E8EC',
-                          }}
+                          style={{ borderColor: accent }}
                           className="px-1.5 py-0.5 rounded-md text-[9px] font-bold truncate bg-[#181B22] text-[#E6E8EC] border"
-                          title={`${ex.timeLabel} · ${ex.subjectName} (${ex.callLabel})`}
+                          title={
+                            official
+                              ? `${ex.timeLabel} · ${ex.subjectName} (${ex.callLabel})`
+                              : `${ex.timeLabel} · ${ex.callLabel}`
+                          }
                         >
-                          {ex.timeLabel} {ex.shortCode}
+                          {chipText}
                         </div>
                       );
                     })}
@@ -715,17 +753,40 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
 
                     {dayHw.length > 0 && (
                       <div
-                        className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold truncate flex items-center gap-1 border ${
+                        className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold truncate flex items-center justify-between gap-1 border ${
                           dayHwDone === dayHw.length
                             ? 'bg-[#10B981]/20 border-[#10B981]/50 text-[#10B981]'
                             : 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FBBF24]'
                         }`}
                         title={dayHw
-                          .map((h) => `${h.done ? '✓' : '○'} ${h.title}`)
+                          .map((h) => {
+                            const hs = h.subjectId ? subjectMap.get(h.subjectId) : undefined;
+                            return `${h.done ? '✓' : '○'} ${hs ? `[${hs.shortCode}] ` : ''}${h.title}`;
+                          })
                           .join('\n')}
                       >
                         <span>
                           {dayHwDone}/{dayHw.length} deb
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 shrink-0">
+                          {Array.from(
+                            new Set(
+                              dayHw
+                                .map((h) => h.subjectId)
+                                .filter((sid): sid is string => Boolean(sid))
+                            )
+                          )
+                            .slice(0, 3)
+                            .map((sid) => {
+                              const hs = subjectMap.get(sid);
+                              return hs ? (
+                                <span
+                                  key={sid}
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{ backgroundColor: hs.accentHex }}
+                                />
+                              ) : null;
+                            })}
                         </span>
                       </div>
                     )}
@@ -914,9 +975,13 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
               </div>
               <button
                 onClick={() => {
+                  const firstScheduledSubj =
+                    selectedPlan?.loadMode !== 'OFF'
+                      ? selectedPlan?.blocks.find((b) => b.enabled)?.subjectId || ''
+                      : '';
                   setEditingHomeworkId(null);
                   setHwTitle('');
-                  setHwSubjectId('');
+                  setHwSubjectId(firstScheduledSubj);
                   setHwMinutes('');
                   setShowHomeworkForm((p) => !p);
                 }}
@@ -967,35 +1032,67 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                   placeholder="Ej. Ejercicios 1–5 Tema 6 de Mates"
                   className="w-full px-3 py-2 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981]"
                 />
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={hwSubjectId}
-                    onChange={(e) => setHwSubjectId(e.target.value)}
-                    className="px-2.5 py-2 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
-                  >
-                    <option value="">Asignatura (opcional)</option>
-                    {state.subjects.map((s) => (
-                      <option key={s.subjectId} value={s.subjectId}>
-                        {s.shortCode} · {s.subjectName}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                    Asignatura del deber
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setHwSubjectId('')}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                        hwSubjectId === ''
+                          ? 'bg-[#E6E8EC] border-[#E6E8EC] text-[#0F1115]'
+                          : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC]'
+                      }`}
+                    >
+                      General
+                    </button>
+                    {orderedSubjectsForDay.map((s) => {
+                      const active = hwSubjectId === s.subjectId;
+                      const isScheduledToday = selectedDaySubjectIds.has(s.subjectId);
+                      return (
+                        <button
+                          key={s.subjectId}
+                          type="button"
+                          onClick={() => setHwSubjectId(s.subjectId)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                            active
+                              ? 'bg-[#1F232D] text-[#E6E8EC]'
+                              : isScheduledToday
+                              ? 'bg-[#181B22] border-[#363C4A] text-[#E6E8EC]'
+                              : 'bg-[#12151B] border-[#262A34] text-[#9CA3AF] hover:text-[#E6E8EC]'
+                          }`}
+                          style={active ? { borderColor: s.accentHex } : undefined}
+                          title={`${s.subjectName}${isScheduledToday ? ' (programada este día)' : ''}`}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: s.accentHex }}
+                          />
+                          {s.shortCode}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
                   <input
                     type="number"
                     min={5}
                     max={480}
                     value={hwMinutes}
                     onChange={(e) => setHwMinutes(e.target.value)}
-                    placeholder="Min (ej. 45)"
-                    className="px-2.5 py-2 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981]"
+                    placeholder="Minutos est. (opcional)"
+                    className="w-36 px-2.5 py-2 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] placeholder:text-[#6B7280] focus:outline-none focus:border-[#10B981]"
                   />
+                  <button
+                    onClick={handleSaveHomework}
+                    className="flex-1 py-2 rounded-full bg-[#10B981] text-[#052E1F] text-xs font-extrabold hover:bg-[#34D399] transition"
+                  >
+                    {editingHomeworkId ? 'Guardar cambios' : 'Guardar deber'}
+                  </button>
                 </div>
-                <button
-                  onClick={handleSaveHomework}
-                  className="w-full py-2 rounded-full bg-[#10B981] text-[#052E1F] text-xs font-extrabold hover:bg-[#34D399] transition"
-                >
-                  {editingHomeworkId ? 'Guardar cambios' : 'Guardar deber'}
-                </button>
               </div>
             )}
 
@@ -1142,25 +1239,32 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
 
             {selectedExams.map((ex) => {
               const subj = subjectMap.get(ex.subjectId);
+              const official = isOfficialExamMilestone(ex);
+              const catMeta = getAgendaCategoryMeta(ex.eventCategory);
+              const accent = getMilestoneAccentHex(ex, subj?.accentHex);
+              const headerTag = official
+                ? `${ex.shortCode} · Examen`
+                : subj
+                ? `${catMeta.label} · ${subj.shortCode}`
+                : catMeta.label;
+              const subDetails = official
+                ? ex.callLabel
+                : [ex.location, ex.notes].filter(Boolean).join(' · ');
+
               return (
                 <div
                   key={ex.id}
-                  style={{
-                    borderColor:
-                      ex.callType === 'second_target'
-                        ? '#EF4444'
-                        : subj?.accentHex || '#60A5FA',
-                  }}
+                  style={{ borderColor: accent }}
                   className="p-4 rounded-xl border bg-[#14171E] space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[#E6E8EC] inline-flex items-center gap-1.5">
                       <span
                         className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: subj?.accentHex || '#60A5FA' }}
+                        style={{ backgroundColor: accent }}
                       />
                       {ex.timeLabel}
-                      {ex.endTimeLabel ? `–${ex.endTimeLabel}` : ''} · {ex.shortCode}
+                      {ex.endTimeLabel ? `–${ex.endTimeLabel}` : ''} · {headerTag}
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -1175,34 +1279,34 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                       <button
                         onClick={() => openEditExamForm(ex)}
                         className="p-1 text-[#9CA3AF] hover:text-[#E6E8EC]"
-                        title="Editar evento"
+                        title="Editar"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        onClick={() => onDeleteExamMilestone(ex.id)}
-                        className="p-1 text-[#9CA3AF] hover:text-[#EF4444]"
-                        title="Eliminar evento"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {!official && (
+                        <button
+                          onClick={() => onDeleteExamMilestone(ex.id)}
+                          className="p-1 text-[#9CA3AF] hover:text-[#EF4444]"
+                          title="Eliminar evento"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="text-sm font-bold text-[#E6E8EC]">
-                    {ex.eventKind === 'event' ? ex.callLabel : ex.subjectName}
+                    {official ? ex.subjectName : ex.callLabel}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-[#9CA3AF]">
-                    <span>
-                      {ex.eventKind === 'event'
-                        ? ex.location || ex.notes || 'Evento'
-                        : ex.callLabel}
-                    </span>
-                    {ex.specialBadge && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#E6E8EC] text-[#0F1115] font-bold">
-                        {ex.specialBadge}
-                      </span>
-                    )}
-                  </div>
+                  {(subDetails || ex.specialBadge) && (
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-[#9CA3AF]">
+                      {subDetails && <span>{subDetails}</span>}
+                      {ex.specialBadge && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#E6E8EC] text-[#0F1115] font-bold">
+                          {ex.specialBadge}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
