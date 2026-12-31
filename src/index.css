@@ -96,31 +96,31 @@
 
 @media (display-mode: standalone) {
   .pwa-safe-top {
-    padding-top: max(40px, calc(env(safe-area-inset-top, 0px) + 14px));
+    padding-top: max(68px, calc(env(safe-area-inset-top, 0px) + 32px));
   }
 
   .pwa-safe-bottom {
-    padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+    padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
   }
 
   .pwa-safe-modal-pad {
-    padding-top: max(44px, calc(env(safe-area-inset-top, 0px) + 16px));
-    padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+    padding-top: max(72px, calc(env(safe-area-inset-top, 0px) + 34px));
+    padding-bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
   }
 }
 
 html.pwa-standalone .pwa-safe-top,
 html.ios-device.pwa-standalone .pwa-safe-top {
-  padding-top: max(44px, calc(env(safe-area-inset-top, 0px) + 16px));
+  padding-top: max(72px, calc(env(safe-area-inset-top, 0px) + 36px));
 }
 
 html.pwa-standalone .pwa-safe-bottom,
 html.ios-device.pwa-standalone .pwa-safe-bottom {
-  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 10px));
 }
 
 html.pwa-standalone .pwa-safe-modal-pad,
 html.ios-device.pwa-standalone .pwa-safe-modal-pad {
-  padding-top: max(48px, calc(env(safe-area-inset-top, 0px) + 16px));
-  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  padding-top: max(76px, calc(env(safe-area-inset-top, 0px) + 36px));
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
 }
