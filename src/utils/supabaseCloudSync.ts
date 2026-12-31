@@ -12,6 +12,8 @@ export const SUPABASE_URL = 'https://bcpftnjfdkeiogpbsfxl.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY =
   'sb_publishable_8UyM1Ztztl9QMpd1_iKMZw_A7yPmWhq';
 export const SUPABASE_SESSION_STORAGE_KEY = 'campana_supabase_session_v1';
+const SUPABASE_PKCE_VERIFIER_KEY = 'campana_supabase_pkce_v1';
+export const SUPABASE_OAUTH_CALLBACK_URL = `${SUPABASE_URL}/auth/v1/callback`;
 
 export interface CloudSession {
   accessToken: string;
@@ -20,6 +22,8 @@ export interface CloudSession {
   user: {
     id: string;
     email: string;
+    handle?: string;
+    provider?: 'github' | 'email';
   };
 }
 
@@ -40,12 +44,16 @@ export interface CloudSyncRow {
 export interface CloudSyncStatusInfo {
   signedIn: boolean;
   email: string | null;
+  handle: string | null;
+  provider: 'github' | 'email' | null;
+  githubEnabled: boolean | null;
   connected: boolean;
   busy: boolean;
   revision: number;
   lastSyncedAt: number | null;
   error: string | null;
   infoMessage: string | null;
+  overwriteBlocked: boolean;
 }
 
 interface RawAuthResponse {
@@ -56,6 +64,14 @@ interface RawAuthResponse {
   user?: {
     id?: string;
     email?: string;
+    app_metadata?: {
+      provider?: string;
+    };
+    user_metadata?: {
+      user_name?: string;
+      preferred_username?: string;
+      full_name?: string;
+    };
   };
   msg?: string;
   message?: string;
@@ -98,6 +114,13 @@ function parseSession(data: RawAuthResponse): CloudSession | null {
       ? data.expires_at * 1000
       : Date.now() + Math.max(60, Number(data.expires_in || 3600)) * 1000;
 
+  const handle =
+    data.user.user_metadata?.user_name ||
+    data.user.user_metadata?.preferred_username ||
+    undefined;
+  const provider: 'github' | 'email' =
+    data.user.app_metadata?.provider === 'github' ? 'github' : 'email';
+
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token,
@@ -105,8 +128,144 @@ function parseSession(data: RawAuthResponse): CloudSession | null {
     user: {
       id: data.user.id,
       email: data.user.email || '',
+      handle,
+      provider,
     },
   };
+}
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function generatePkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const raw = new Uint8Array(32);
+  window.crypto.getRandomValues(raw);
+  const verifier = base64UrlEncode(raw);
+  const digest = await window.crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(verifier)
+  );
+  return { verifier, challenge: base64UrlEncode(new Uint8Array(digest)) };
+}
+
+export async function checkGitHubOAuthEnabled(): Promise<boolean> {
+  try {
+    const res = await window.fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+      cache: 'no-store',
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { external?: { github?: boolean } };
+    return Boolean(data.external?.github);
+  } catch {
+    return false;
+  }
+}
+
+export async function startGitHubOAuth(): Promise<{
+  ok: boolean;
+  notEnabled?: boolean;
+  error?: string;
+}> {
+  const enabled = await checkGitHubOAuthEnabled();
+  if (!enabled) {
+    return {
+      ok: false,
+      notEnabled: true,
+      error:
+        'GitHub aún no está activado en Supabase. Sigue los 2 pasos rápidos de abajo (1 minuto) y pulsa «Continuar con GitHub» de nuevo.',
+    };
+  }
+  try {
+    const { verifier, challenge } = await generatePkcePair();
+    window.localStorage.setItem(SUPABASE_PKCE_VERIFIER_KEY, verifier);
+    // Clean URL without existing query params while keeping current hash (#/movil if on mobile)
+    const redirectTo = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+    const authUrl =
+      `${SUPABASE_URL}/auth/v1/authorize?provider=github` +
+      `&redirect_to=${encodeURIComponent(redirectTo)}` +
+      `&code_challenge=${encodeURIComponent(challenge)}` +
+      `&code_challenge_method=s256`;
+    window.location.assign(authUrl);
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: 'No se pudo iniciar la redirección a GitHub. Inténtalo de nuevo.',
+    };
+  }
+}
+
+export async function completeGitHubOAuthCallbackIfPresent(): Promise<{
+  handled: boolean;
+  session?: CloudSession;
+  error?: string;
+}> {
+  if (typeof window === 'undefined') return { handled: false };
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const errDesc = params.get('error_description') || params.get('error');
+  if (!code && !errDesc) return { handled: false };
+
+  const cleanUrl = () => {
+    params.delete('code');
+    params.delete('error');
+    params.delete('error_description');
+    params.delete('error_code');
+    const qs = params.toString();
+    const next = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, document.title, next);
+  };
+
+  if (errDesc) {
+    cleanUrl();
+    return { handled: true, error: translateAuthError(errDesc) };
+  }
+
+  const verifier = window.localStorage.getItem(SUPABASE_PKCE_VERIFIER_KEY) || '';
+  window.localStorage.removeItem(SUPABASE_PKCE_VERIFIER_KEY);
+  if (!verifier) {
+    cleanUrl();
+    return {
+      handled: true,
+      error: 'Sesión OAuth caducada. Pulsa «Continuar con GitHub» otra vez.',
+    };
+  }
+
+  try {
+    const res = await authRequest('/auth/v1/token?grant_type=pkce', {
+      auth_code: code,
+      code_verifier: verifier,
+    });
+    cleanUrl();
+    if (!res.ok) {
+      const msg =
+        res.data.error_description ||
+        res.data.msg ||
+        res.data.message ||
+        res.data.error ||
+        '';
+      return { handled: true, error: translateAuthError(msg) };
+    }
+    const session = parseSession(res.data);
+    if (!session) {
+      return {
+        handled: true,
+        error: 'GitHub no devolvió sesión válida. Inténtalo de nuevo.',
+      };
+    }
+    saveStoredCloudSession(session);
+    return { handled: true, session };
+  } catch (err) {
+    cleanUrl();
+    const msg = err instanceof Error ? err.message : String(err);
+    return { handled: true, error: translateAuthError(msg) };
+  }
 }
 
 export function loadStoredCloudSession(): CloudSession | null {
@@ -131,6 +290,9 @@ export function loadStoredCloudSession(): CloudSession | null {
       user: {
         id: parsed.user.id,
         email: String(parsed.user.email || ''),
+        handle:
+          typeof parsed.user.handle === 'string' ? parsed.user.handle : undefined,
+        provider: parsed.user.provider === 'github' ? 'github' : 'email',
       },
     };
   } catch {

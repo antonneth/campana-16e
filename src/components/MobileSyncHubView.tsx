@@ -20,18 +20,25 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  Github,
   Globe,
   LogOut,
+  ShieldCheck,
   ArrowLeft,
   X,
 } from 'lucide-react';
 import { CampaignState, ExamMilestone } from '../types/campaign';
+import { ChessWorldState } from '../types/chess';
 import {
   buildGoogleCalendarUrl,
   downloadIcsFile,
   parseIcsIntoEvents,
 } from '../utils/calendarIcs';
-import { CloudSyncStatusInfo } from '../utils/supabaseCloudSync';
+import {
+  CloudSyncStatusInfo,
+  SUPABASE_OAUTH_CALLBACK_URL,
+} from '../utils/supabaseCloudSync';
+import { parseProgressBackupFile } from '../utils/syncSafety';
 import { formatLocalDateKey, parseDateKey } from '../utils/rankSystem';
 import { QuickEventSheet } from './QuickEventSheet';
 
@@ -44,17 +51,25 @@ export interface SyncStatusInfo {
   wifiUrl?: string | null;
 }
 
-const GITHUB_PAGES_URL = 'https://antonneth.github.io/campana-16e/';
 const GITHUB_PAGES_MOBILE_URL = 'https://antonneth.github.io/campana-16e/#/movil';
+const GITHUB_OAUTH_CREATE_URL = 'https://github.com/settings/applications/new';
+const SUPABASE_PROVIDERS_URL =
+  'https://supabase.com/dashboard/project/bcpftnjfdkeiogpbsfxl/auth/providers';
 
 interface MobileSyncHubViewProps {
   state: CampaignState;
   standaloneMobileMode: boolean;
   syncInfo: SyncStatusInfo;
   cloudSync: CloudSyncStatusInfo;
+  onCloudGitHubSignIn: () => Promise<void>;
   onCloudSignIn: (email: string, password: string) => Promise<void>;
   onCloudSignUp: (email: string, password: string) => Promise<void>;
   onCloudSignOut: () => Promise<void>;
+  onDownloadBackup: () => void;
+  onRestoreBackup: (
+    study: Partial<CampaignState> | null,
+    chess: Partial<ChessWorldState> | null
+  ) => Promise<void>;
   onForceSync: () => Promise<void>;
   onAddOrUpdateEvent: (event: ExamMilestone) => void;
   onImportEventsBulk: (events: ExamMilestone[]) => number;
@@ -88,9 +103,12 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
   standaloneMobileMode,
   syncInfo,
   cloudSync,
+  onCloudGitHubSignIn,
   onCloudSignIn,
   onCloudSignUp,
   onCloudSignOut,
+  onDownloadBackup,
+  onRestoreBackup,
   onForceSync,
   onAddOrUpdateEvent,
   onImportEventsBulk,
@@ -126,6 +144,7 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
   const [cloudPassword, setCloudPassword] = useState<string>('');
   const [cloudSheetOpen, setCloudSheetOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   const subjectMap = useMemo(
     () => new Map(state.subjects.map((s) => [s.subjectId, s])),
@@ -211,6 +230,27 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
     }
   };
 
+  const handleBackupRestoreFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const parsed = parseProgressBackupFile(txt);
+      if (!parsed) {
+        setImportFeedback('Ese archivo no es una copia válida de Campaña 16E.');
+      } else {
+        await onRestoreBackup(parsed.studyState, parsed.chessState);
+        setImportFeedback(`✓ Copia restaurada y fusionada desde ${file.name}.`);
+      }
+    } catch {
+      setImportFeedback('Error al leer la copia de seguridad.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const tailscaleMobileUrl = syncInfo.tailscaleUrl
     ? `${syncInfo.tailscaleUrl}/#/movil`
     : 'http://100.75.212.88:4173/#/movil';
@@ -221,20 +261,17 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
     ? `${syncInfo.tailscaleUrl}/__calendar.ics`
     : `${window.location.origin}/__calendar.ics`;
 
+  const identityLabel = cloudSync.handle
+    ? `@${cloudSync.handle}`
+    : cloudSync.email || 'Conectado';
   const anyConnected = cloudSync.connected || syncInfo.connected;
   const syncLabel = cloudSync.connected
-    ? `Nube OK · rev ${cloudSync.revision}`
+    ? `${identityLabel} · rev ${cloudSync.revision}`
     : syncInfo.connected
-    ? syncInfo.lastSyncedAt
-      ? `PC OK · ${new Date(syncInfo.lastSyncedAt).toLocaleTimeString('es-ES', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        })}`
-      : 'PC conectado'
+    ? 'Solo PC local'
     : cloudSync.signedIn
-    ? 'Reconectando nube...'
-    : 'Modo local (sin nube)';
+    ? 'Reconectando...'
+    : 'Sin sesión';
 
   const renderCloudSyncCard = (compact = false) => (
     <div
@@ -245,19 +282,20 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div
           className={`flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] ${
-            cloudSync.connected ? 'text-[#10B981]' : 'text-[#60A5FA]'
+            cloudSync.connected ? 'text-[#10B981]' : 'text-[#E6E8EC]'
           }`}
         >
           {cloudSync.connected ? (
             <Cloud className="w-4 h-4" />
           ) : (
-            <CloudOff className="w-4 h-4" />
+            <CloudOff className="w-4 h-4 text-[#9CA3AF]" />
           )}
-          Sync en la nube 24/7 (Supabase)
+          Sincronizar PC ↔ iPad
         </div>
         {cloudSync.signedIn && (
-          <span className="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-[10px] font-bold text-[#10B981]">
-            rev {cloudSync.revision}
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-[10px] font-bold text-[#10B981]">
+            <ShieldCheck className="w-3 h-3" />
+            Protegido
           </span>
         )}
       </div>
@@ -265,61 +303,127 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
       {!cloudSync.signedIn ? (
         <div className="space-y-3">
           <p className="text-xs text-[#9CA3AF] leading-relaxed">
-            Inicia sesión (o crea tu cuenta) una sola vez en el PC y en tu móvil/iPad para sincronizar estudio, calendario, eventos, deberes y ajedrez aunque el PC esté apagado.
+            Entra con tu cuenta de GitHub en el PC y en el iPad. Nadie más puede leer ni descargar tu progreso y tus datos se <strong className="text-[#E6E8EC]">fusionan sin borrar nada</strong>.
           </p>
-          <input
-            type="email"
-            value={cloudEmail}
-            onChange={(e) => setCloudEmail(e.target.value)}
-            placeholder="tu-correo@ejemplo.com"
-            autoComplete="email"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
-          />
-          <input
-            type="password"
-            value={cloudPassword}
-            onChange={(e) => setCloudPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && cloudEmail.trim() && cloudPassword) {
-                onCloudSignIn(cloudEmail, cloudPassword);
-              }
-            }}
-            placeholder="Contraseña (mín. 6 caracteres)"
-            autoComplete="current-password"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              disabled={cloudSync.busy}
-              onClick={() => onCloudSignIn(cloudEmail, cloudPassword)}
-              className="px-4 py-2.5 rounded-full bg-[#E6E8EC] text-[#0F1115] text-xs font-extrabold hover:bg-[#F3F4F8] transition disabled:opacity-50"
-            >
-              {cloudSync.busy ? 'Conectando...' : 'Iniciar sesión'}
-            </button>
-            <button
-              disabled={cloudSync.busy}
-              onClick={() => onCloudSignUp(cloudEmail, cloudPassword)}
-              className="px-4 py-2.5 rounded-full bg-[#1F232D] border border-[#363C4A] text-[#E6E8EC] text-xs font-bold hover:border-[#10B981] transition disabled:opacity-50"
-            >
-              Crear cuenta
-            </button>
-          </div>
+
+          <button
+            disabled={cloudSync.busy}
+            onClick={onCloudGitHubSignIn}
+            className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-full bg-[#FFFFFF] text-[#0F1115] text-xs font-extrabold hover:bg-[#E6E8EC] transition disabled:opacity-50"
+          >
+            <Github className="w-4 h-4" />
+            {cloudSync.busy ? 'Conectando...' : 'Continuar con GitHub'}
+          </button>
+
+          {cloudSync.githubEnabled === false && (
+            <div className="p-3.5 rounded-xl bg-[#12151B] border border-[#F59E0B]/40 space-y-2 text-[11px] text-[#D1D5DB]">
+              <div className="font-bold text-[#FBBF24]">
+                Activar GitHub Login (solo 1 vez · 1 min)
+              </div>
+              <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
+                <li>
+                  Crea una app OAuth en{' '}
+                  <a
+                    href={GITHUB_OAUTH_CREATE_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#60A5FA] underline"
+                  >
+                    GitHub Developer Settings
+                  </a>{' '}
+                  y pega esta Callback URL:
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <code className="flex-1 bg-[#181B22] px-2 py-1 rounded text-[10px] text-[#E6E8EC] truncate">
+                      {SUPABASE_OAUTH_CALLBACK_URL}
+                    </code>
+                    <button
+                      onClick={() => copyText('cb', SUPABASE_OAUTH_CALLBACK_URL)}
+                      className="px-2 py-1 rounded bg-[#1F232D] border border-[#363C4A] text-[10px] font-bold text-[#E6E8EC] shrink-0"
+                    >
+                      {copiedKey === 'cb' ? '✓' : 'Copiar'}
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  Pega el Client ID y Client Secret en{' '}
+                  <a
+                    href={SUPABASE_PROVIDERS_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#60A5FA] underline"
+                  >
+                    Supabase → Providers → GitHub
+                  </a>{' '}
+                  y pulsa Save.
+                </li>
+              </ol>
+            </div>
+          )}
+
+          <details className="pt-2 border-t border-[#262A34]">
+            <summary className="cursor-pointer text-[11px] font-semibold text-[#9CA3AF] hover:text-[#E6E8EC] select-none">
+              Alternativa rápida: entrar con correo y contraseña
+            </summary>
+            <div className="mt-3 space-y-2.5">
+              <input
+                type="email"
+                value={cloudEmail}
+                onChange={(e) => setCloudEmail(e.target.value)}
+                placeholder="tu-correo@gmail.com"
+                autoComplete="email"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
+              />
+              <input
+                type="password"
+                value={cloudPassword}
+                onChange={(e) => setCloudPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && cloudEmail.trim() && cloudPassword) {
+                    onCloudSignIn(cloudEmail, cloudPassword);
+                  }
+                }}
+                placeholder="Contraseña (mín. 6 caracteres)"
+                autoComplete="current-password"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#12151B] border border-[#262A34] text-xs text-[#E6E8EC] focus:outline-none focus:border-[#10B981]"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  disabled={cloudSync.busy}
+                  onClick={() => onCloudSignIn(cloudEmail, cloudPassword)}
+                  className="px-3 py-2 rounded-full bg-[#E6E8EC] text-[#0F1115] text-xs font-bold disabled:opacity-50"
+                >
+                  Entrar
+                </button>
+                <button
+                  disabled={cloudSync.busy}
+                  onClick={() => onCloudSignUp(cloudEmail, cloudPassword)}
+                  className="px-3 py-2 rounded-full bg-[#1F232D] border border-[#363C4A] text-[#E6E8EC] text-xs font-bold disabled:opacity-50"
+                >
+                  Crear cuenta
+                </button>
+              </div>
+            </div>
+          </details>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="p-3 rounded-xl bg-[#12151B] border border-[#262A34] flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] font-bold text-[#E6E8EC] truncate">
-                {cloudSync.email}
+              <div className="text-xs font-bold text-[#E6E8EC] truncate flex items-center gap-1.5">
+                {cloudSync.provider === 'github' && (
+                  <Github className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{identityLabel}</span>
               </div>
               <div className="text-[10px] text-[#9CA3AF]">
                 {cloudSync.lastSyncedAt
-                  ? `Última sync · ${new Date(cloudSync.lastSyncedAt).toLocaleTimeString('es-ES', {
+                  ? `Sincronizado · ${new Date(
+                      cloudSync.lastSyncedAt
+                    ).toLocaleTimeString('es-ES', {
                       hour: '2-digit',
                       minute: '2-digit',
-                      second: '2-digit',
-                    })}`
-                  : 'Conectado a Supabase'}
+                    })} · rev ${cloudSync.revision}`
+                  : `rev ${cloudSync.revision}`}
               </div>
             </div>
             <span
@@ -336,9 +440,11 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#10B981] text-[#052E1F] text-xs font-extrabold disabled:opacity-50"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${syncing || cloudSync.busy ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 ${
+                  syncing || cloudSync.busy ? 'animate-spin' : ''
+                }`}
               />
-              Sincronizar
+              {cloudSync.overwriteBlocked ? 'Fusionar seguro' : 'Sincronizar'}
             </button>
             <button
               disabled={cloudSync.busy}
@@ -352,13 +458,38 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
         </div>
       )}
 
+      {/* Always-available safety backup buttons */}
+      <div className="pt-2 border-t border-[#262A34] flex items-center gap-2">
+        <button
+          onClick={onDownloadBackup}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#12151B] border border-[#262A34] text-[11px] font-bold text-[#C9CED8] hover:border-[#10B981] transition"
+        >
+          <Download className="w-3 h-3" />
+          Guardar copia
+        </button>
+        <button
+          onClick={() => backupInputRef.current?.click()}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#12151B] border border-[#262A34] text-[11px] font-bold text-[#C9CED8] hover:border-[#10B981] transition"
+        >
+          <Upload className="w-3 h-3" />
+          Restaurar copia
+        </button>
+        <input
+          ref={backupInputRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleBackupRestoreFile}
+          className="hidden"
+        />
+      </div>
+
       {cloudSync.error && (
-        <div className="text-[11px] font-semibold text-[#FCA5A5] bg-[#EF4444]/10 border border-[#EF4444]/40 rounded-xl px-3 py-2">
+        <div className="text-[11px] font-semibold text-[#FCA5A5] bg-[#EF4444]/10 border border-[#EF4444]/40 rounded-xl px-3 py-2 leading-relaxed">
           {cloudSync.error}
         </div>
       )}
       {cloudSync.infoMessage && (
-        <div className="text-[11px] font-semibold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/40 rounded-xl px-3 py-2">
+        <div className="text-[11px] font-semibold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/40 rounded-xl px-3 py-2 leading-relaxed">
           {cloudSync.infoMessage}
         </div>
       )}
@@ -969,11 +1100,11 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
   // --- SPECTACULAR PC SYNC HUB + LIVE DEVICE PREVIEW ---
   return (
     <div className="font-sans text-[#E6E8EC] space-y-8 animate-slide-up min-w-0">
-      {/* Top Hero */}
-      <section className="rounded-2xl bg-[#181B22] border border-[#262A34] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
+      {/* Minimal Hero */}
+      <section className="rounded-2xl bg-[#181B22] border border-[#262A34] p-6 sm:p-7 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#9CA3AF]">
-            <span>Móvil, Tablet &amp; Sincronización</span>
+            <span>Móvil &amp; iPad</span>
             <span>·</span>
             <span
               className={`inline-flex items-center gap-1.5 ${
@@ -988,31 +1119,9 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
               {syncLabel}
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#E6E8EC]">
-            Centro Móvil &amp; Calendarios
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#E6E8EC]">
+            Sincronización con iPad y Móvil
           </h1>
-          <p className="text-sm text-[#9CA3AF] leading-relaxed">
-            Usa esta misma página en tu móvil o iPad (sin APK) con sincronización bidireccional en tiempo real, añade eventos estilo iPad/Google Calendar y coordínalo con archivos <code className="text-[#E6E8EC]">.ics</code>.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            onClick={handleManualSync}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1F232D] border border-[#262A34] text-xs font-bold text-[#E6E8EC] hover:border-[#10B981] transition"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-            Sincronizar ahora
-          </button>
-          <a
-            href="#/movil"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E6E8EC] text-[#0F1115] text-xs font-bold hover:bg-[#F3F4F8] transition"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            Abrir #/movil
-          </a>
         </div>
       </section>
 
@@ -1066,123 +1175,48 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
           </div>
         </section>
 
-        {/* Right: Cloud Sync (24/7), GitHub Pages, Local Links, Google/iPad .ics */}
+        {/* Right: Clean 2-Card Layout (GitHub Sync + iPad/Calendar) */}
         <div className="xl:col-span-5 space-y-6">
-          {/* 0. Supabase 24/7 Cloud Sync */}
+          {/* 1. GitHub Cloud Sync + Safety Backups */}
           {renderCloudSyncCard(false)}
 
-          {/* 1. GitHub Pages 24/7 Live URLs */}
-          <div className="rounded-2xl bg-[#181B22] border border-[#262A34] p-6 space-y-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#10B981]">
-              <Globe className="w-4 h-4" />
-              Web 24/7 en GitHub Pages (sin PC)
-            </div>
-            <p className="text-xs text-[#9CA3AF] leading-relaxed">
-              Ábrela en móvil o iPad y pulsa <strong className="text-[#E6E8EC]">«Añadir a pantalla de inicio»</strong> para usarla como app PWA aunque el ordenador esté apagado.
-            </p>
-            {[
-              { key: 'gh-main', label: 'App completa (PC / Tablet)', url: GITHUB_PAGES_URL },
-              { key: 'gh-mob', label: 'Calendario móvil (#/movil)', url: GITHUB_PAGES_MOBILE_URL },
-            ].map((item) => (
-              <div
-                key={item.key}
-                className="p-3.5 rounded-xl bg-[#12151B] border border-[#262A34] space-y-2"
-              >
-                <div className="text-[11px] font-bold text-[#9CA3AF]">
-                  {item.label}
-                </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-1 text-xs font-mono text-[#E6E8EC] hover:text-[#10B981] truncate"
-                  >
-                    {item.url}
-                  </a>
-                  <button
-                    onClick={() => copyText(item.key, item.url)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1F232D] border border-[#363C4A] text-[11px] font-bold text-[#E6E8EC] hover:border-[#10B981] shrink-0"
-                  >
-                    {copiedKey === item.key ? (
-                      <>
-                        <Check className="w-3 h-3 text-[#10B981]" />
-                        Copiado
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        Copiar
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 2. Open on Phone / iPad via Local PC Server (optional fallback) */}
-          <div className="rounded-2xl bg-[#181B22] border border-[#262A34] p-6 space-y-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#9CA3AF]">
-              <Wifi className="w-4 h-4" />
-              Red Local / Tailscale (con PC encendido)
-            </div>
-
-            {[
-              {
-                key: 'tailscale',
-                label: 'Tailscale (desde cualquier sitio · 4G/5G)',
-                url: tailscaleMobileUrl,
-                icon: Globe,
-              },
-              {
-                key: 'wifi',
-                label: 'Wi-Fi de casa (misma red)',
-                url: wifiMobileUrl,
-                icon: Monitor,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.key}
-                  className="p-3.5 rounded-xl bg-[#12151B] border border-[#262A34] space-y-2"
-                >
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#9CA3AF]">
-                    <Icon className="w-3.5 h-3.5" />
-                    {item.label}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 text-xs font-mono text-[#E6E8EC] truncate">
-                      {item.url}
-                    </code>
-                    <button
-                      onClick={() => copyText(item.key, item.url)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1F232D] border border-[#363C4A] text-[11px] font-bold text-[#E6E8EC] hover:border-[#10B981] shrink-0"
-                    >
-                      {copiedKey === item.key ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#10B981]" />
-                          Copiado
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          Copiar
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 2. Google Calendar & iPad/Apple Calendar Bridge */}
+          {/* 2. iPad / Mobile Link + Google/Apple Calendar .ics */}
           <div className="rounded-2xl bg-[#181B22] border border-[#262A34] p-6 space-y-4">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#E6E8EC]">
-              <Calendar className="w-4 h-4 text-[#60A5FA]" />
-              Google Calendar &amp; iPad Calendar
+              <Globe className="w-4 h-4 text-[#10B981]" />
+              Enlace iPad &amp; Calendarios (.ics)
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#12151B] border border-[#262A34] space-y-2">
+              <div className="text-[11px] font-bold text-[#9CA3AF]">
+                Abrir en Safari (iPad / móvil) y añadir a inicio
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={GITHUB_PAGES_MOBILE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 text-xs font-mono text-[#E6E8EC] hover:text-[#10B981] truncate"
+                >
+                  {GITHUB_PAGES_MOBILE_URL}
+                </a>
+                <button
+                  onClick={() => copyText('gh-mob', GITHUB_PAGES_MOBILE_URL)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1F232D] border border-[#363C4A] text-[11px] font-bold text-[#E6E8EC] hover:border-[#10B981] shrink-0"
+                >
+                  {copiedKey === 'gh-mob' ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#10B981]" />
+                      Copiado
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      Copiar
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1218,25 +1252,43 @@ export const MobileSyncHubView: React.FC<MobileSyncHubViewProps> = ({
               </div>
             )}
 
-            <div className="p-3.5 rounded-xl bg-[#12151B] border border-[#262A34] space-y-2">
-              <div className="text-[11px] font-bold text-[#9CA3AF]">
-                Suscripción en vivo para iPad / Apple Calendar (.ics)
+            <details className="pt-2 border-t border-[#262A34]">
+              <summary className="cursor-pointer text-[11px] font-semibold text-[#9CA3AF] hover:text-[#E6E8EC] flex items-center gap-1.5 select-none">
+                <Wifi className="w-3.5 h-3.5" />
+                Avanzado: red local PC y suscripción .ics
+              </summary>
+              <div className="mt-3 space-y-2.5">
+                {[
+                  { key: 'tailscale', label: 'Tailscale', url: tailscaleMobileUrl, icon: Globe },
+                  { key: 'wifi', label: 'Wi-Fi casa', url: wifiMobileUrl, icon: Monitor },
+                  { key: 'ics', label: 'Feed .ics iPad', url: icsSubUrl, icon: Calendar },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.key}
+                      className="p-2.5 rounded-xl bg-[#12151B] border border-[#262A34] flex items-center gap-2"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[10px] font-bold text-[#9CA3AF]">
+                          {item.label}
+                        </div>
+                        <code className="block text-[10px] font-mono text-[#E6E8EC] truncate">
+                          {item.url}
+                        </code>
+                      </div>
+                      <button
+                        onClick={() => copyText(item.key, item.url)}
+                        className="px-2.5 py-1 rounded-full bg-[#1F232D] border border-[#363C4A] text-[10px] font-bold text-[#E6E8EC] shrink-0"
+                      >
+                        {copiedKey === item.key ? '✓' : 'Copiar'}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 text-[11px] font-mono text-[#E6E8EC] truncate">
-                  {icsSubUrl}
-                </code>
-                <button
-                  onClick={() => copyText('ics', icsSubUrl)}
-                  className="px-3 py-1.5 rounded-full bg-[#1F232D] border border-[#363C4A] text-[11px] font-bold text-[#E6E8EC] shrink-0"
-                >
-                  {copiedKey === 'ics' ? '✓' : 'Copiar'}
-                </button>
-              </div>
-              <p className="text-[10px] text-[#6B7280] leading-snug">
-                En iPad: Ajustes → Apps → Calendario → Cuentas → Añadir cuenta → Otro → Añadir calendario suscrito.
-              </p>
-            </div>
+            </details>
           </div>
         </div>
       </div>

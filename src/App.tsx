@@ -84,6 +84,8 @@ import {
 import {
   CloudSession,
   CloudSyncStatusInfo,
+  checkGitHubOAuthEnabled,
+  completeGitHubOAuthCallbackIfPresent,
   fetchCloudMeta,
   loadStoredCloudSession,
   pullCloudState,
@@ -91,20 +93,21 @@ import {
   signInCloud,
   signOutCloud,
   signUpCloud,
+  startGitHubOAuth,
 } from './utils/supabaseCloudSync';
+import {
+  downloadProgressBackupFile,
+  getStudyQuickStats,
+  isPotentiallyDestructivePush,
+  mergeCampaignStatesSafe,
+  mergeChessStatesSafe,
+} from './utils/syncSafety';
 import { ExamMilestone } from './types/campaign';
 
 const SUPABASE_LAST_REV_KEY = 'campana_supabase_last_rev_v1';
 
 function countStudyProgressScore(s: Partial<CampaignState> | null | undefined): number {
-  if (!s) return 0;
-  return (
-    (s.completedActivities?.length || 0) * 2 +
-    (s.attemptHistory?.length || 0) * 2 +
-    Object.values(s.dailyHomework || {}).reduce((acc, arr) => acc + (arr?.length || 0), 0) +
-    (s.examMilestones?.filter((e) => e.eventKind === 'event').length || 0) * 2 +
-    ((s.totalXp || 0) > 0 ? 1 : 0)
-  );
+  return getStudyQuickStats(s).score;
 }
 
 function hasAnyStudyProgress(s: CampaignState): boolean {
@@ -177,16 +180,24 @@ export const App: React.FC = () => {
     return {
       signedIn: Boolean(initial),
       email: initial?.user.email || null,
+      handle: initial?.user.handle || null,
+      provider: initial?.user.provider || null,
+      githubEnabled: null,
       connected: false,
       busy: false,
       revision: readStoredCloudRev(),
       lastSyncedAt: null,
       error: null,
       infoMessage: null,
+      overwriteBlocked: false,
     };
   });
   const cloudSessionRef = useRef<CloudSession | null>(cloudSession);
   const cloudRevRef = useRef<number>(readStoredCloudRev());
+  const cloudBaselineRef = useRef<{ completed: number; xp: number }>({
+    completed: 0,
+    xp: 0,
+  });
   const cloudHydratedRef = useRef<boolean>(false);
   const suppressNextCloudPushRef = useRef<boolean>(false);
   const stateRef = useRef<CampaignState>(state);
@@ -491,7 +502,27 @@ export const App: React.FC = () => {
   );
 
   const runCloudPush = useCallback(
-    async (activeSession: CloudSession) => {
+    async (
+      activeSession: CloudSession,
+      options?: { forceBypassGuard?: boolean }
+    ) => {
+      if (
+        !options?.forceBypassGuard &&
+        isPotentiallyDestructivePush(
+          stateRef.current,
+          cloudBaselineRef.current.completed,
+          cloudBaselineRef.current.xp
+        )
+      ) {
+        setCloudSync((p) => ({
+          ...p,
+          busy: false,
+          overwriteBlocked: true,
+          error:
+            'Protección anti-borrado activada: este dispositivo tiene menos progreso que la nube. Pulsa «Sincronizar / Fusionar» para no perder nada.',
+        }));
+        return false;
+      }
       const pushed = await pushCloudState(
         activeSession,
         stateRef.current,
@@ -501,33 +532,45 @@ export const App: React.FC = () => {
         setCloudSession(null);
         cloudSessionRef.current = null;
         cloudHydratedRef.current = false;
-        setCloudSync({
+        setCloudSync((p) => ({
+          ...p,
           signedIn: false,
           email: null,
+          handle: null,
+          provider: null,
           connected: false,
           busy: false,
           revision: 0,
           lastSyncedAt: null,
+          overwriteBlocked: false,
           error: 'Tu sesión en la nube expiró. Vuelve a iniciar sesión.',
           infoMessage: null,
-        });
+        }));
         return false;
       }
       if (pushed.session && pushed.session.accessToken !== activeSession.accessToken) {
         setCloudSession(pushed.session);
         cloudSessionRef.current = pushed.session;
       }
+      const pushedStats = getStudyQuickStats(stateRef.current);
+      cloudBaselineRef.current = {
+        completed: pushedStats.completed,
+        xp: pushedStats.xp,
+      };
       cloudRevRef.current = Math.max(cloudRevRef.current, pushed.revision);
       writeStoredCloudRev(cloudRevRef.current);
       setCloudSync((p) => ({
         ...p,
         signedIn: true,
         email: pushed.session?.user.email || p.email,
+        handle: pushed.session?.user.handle || p.handle,
+        provider: pushed.session?.user.provider || p.provider,
         connected: true,
         busy: false,
         revision: cloudRevRef.current,
         lastSyncedAt: Date.now(),
         error: null,
+        overwriteBlocked: false,
       }));
       return true;
     },
@@ -541,6 +584,8 @@ export const App: React.FC = () => {
           ...p,
           signedIn: true,
           email: sessionArg.user.email,
+          handle: sessionArg.user.handle || null,
+          provider: sessionArg.user.provider || null,
           busy: true,
           error: null,
           infoMessage: null,
@@ -552,16 +597,20 @@ export const App: React.FC = () => {
           setCloudSession(null);
           cloudSessionRef.current = null;
           cloudHydratedRef.current = false;
-          setCloudSync({
+          setCloudSync((p) => ({
+            ...p,
             signedIn: false,
             email: null,
+            handle: null,
+            provider: null,
             connected: false,
             busy: false,
             revision: 0,
             lastSyncedAt: null,
+            overwriteBlocked: false,
             error: 'Sesión expirada. Vuelve a iniciar sesión.',
             infoMessage: null,
-          });
+          }));
           return;
         }
         const validSession = res.session;
@@ -576,21 +625,27 @@ export const App: React.FC = () => {
           hasAnyStudyProgress(curStudy) || hasAnyChessProgress(curChess);
 
         if (!row || !row.exists) {
-          await runCloudPush(validSession);
+          await runCloudPush(validSession, { forceBypassGuard: true });
           cloudHydratedRef.current = true;
           if (mode !== 'poll') {
             setCloudSync((p) => ({
               ...p,
-              infoMessage: 'Datos iniciales subidos a tu nube privada.',
+              infoMessage: 'Progreso inicial subido a tu nube privada.',
             }));
           }
           return;
         }
 
+        const cloudStats = getStudyQuickStats(
+          row.studyState as Partial<CampaignState> | null
+        );
+        cloudBaselineRef.current = {
+          completed: cloudStats.completed,
+          xp: cloudStats.xp,
+        };
         const cloudScore = countStudyProgressScore(
           row.studyState as Partial<CampaignState> | null
         );
-        const localScore = countStudyProgressScore(curStudy);
         const cloudHasData = cloudScore > 0 || Boolean(row.chessState);
 
         if (mode === 'poll') {
@@ -601,6 +656,8 @@ export const App: React.FC = () => {
             ...p,
             signedIn: true,
             email: validSession.user.email,
+            handle: validSession.user.handle || null,
+            provider: validSession.user.provider || null,
             connected: true,
             busy: false,
             revision: cloudRevRef.current,
@@ -617,72 +674,70 @@ export const App: React.FC = () => {
             ...p,
             signedIn: true,
             email: validSession.user.email,
+            handle: validSession.user.handle || null,
+            provider: validSession.user.provider || null,
             connected: true,
             busy: false,
             revision: cloudRevRef.current,
             lastSyncedAt: Date.now(),
             error: null,
+            overwriteBlocked: false,
             infoMessage: 'Progreso descargado de la nube.',
           }));
         } else if (localHasData && !cloudHasData) {
-          await runCloudPush(validSession);
+          await runCloudPush(validSession, { forceBypassGuard: true });
           setCloudSync((p) => ({
             ...p,
             infoMessage: 'Progreso local subido a la nube.',
           }));
-        } else if (mode === 'manual') {
-          if (row.revision > cloudRevRef.current) {
-            applyCloudRowToLocal(row.studyState, row.chessState, row.revision);
-            setCloudSync((p) => ({
-              ...p,
-              signedIn: true,
-              email: validSession.user.email,
-              connected: true,
-              busy: false,
-              revision: cloudRevRef.current,
-              lastSyncedAt: Date.now(),
-              error: null,
-              infoMessage: `Actualizado desde la nube (rev ${row.revision}).`,
-            }));
-          } else {
-            await runCloudPush(validSession);
-            setCloudSync((p) => ({
-              ...p,
-              infoMessage: `Sincronizado con la nube (rev ${cloudRevRef.current}).`,
-            }));
-          }
-        } else if (row.revision > cloudRevRef.current) {
-          const hadPriorSync = readStoredCloudRev() > 0;
-          if (!hadPriorSync && localScore > cloudScore) {
-            await runCloudPush(validSession);
-            setCloudSync((p) => ({
-              ...p,
-              infoMessage: 'Tus datos locales eran más completos y se han subido a la nube.',
-            }));
-          } else {
-            applyCloudRowToLocal(row.studyState, row.chessState, row.revision);
-            setCloudSync((p) => ({
-              ...p,
-              signedIn: true,
-              email: validSession.user.email,
-              connected: true,
-              busy: false,
-              revision: cloudRevRef.current,
-              lastSyncedAt: Date.now(),
-              error: null,
-              infoMessage: `Datos sincronizados desde la nube (rev ${row.revision}).`,
-            }));
-          }
+        } else if (mode === 'login' || mode === 'manual' || row.revision > cloudRevRef.current) {
+          // Non-destructive safe union merge: NEVER loses edits made on antonneth.github.io OR PC progress!
+          const mergedStudy = row.studyState
+            ? mergeCampaignStatesSafe(
+                curStudy,
+                row.studyState as Partial<CampaignState>
+              )
+            : curStudy;
+          const mergedChess = mergeChessStatesSafe(
+            curChess,
+            row.chessState as Partial<ChessWorldState> | null
+          );
+          const mergedStats = getStudyQuickStats(mergedStudy);
+          applyCloudRowToLocal(mergedStudy, mergedChess, row.revision);
+          stateRef.current = mergedStudy;
+          chessStateRef.current = mergedChess;
+          cloudBaselineRef.current = {
+            completed: mergedStats.completed,
+            xp: mergedStats.xp,
+          };
+          await runCloudPush(validSession, { forceBypassGuard: true });
+          setCloudSync((p) => ({
+            ...p,
+            signedIn: true,
+            email: validSession.user.email,
+            handle: validSession.user.handle || null,
+            provider: validSession.user.provider || null,
+            connected: true,
+            busy: false,
+            revision: cloudRevRef.current,
+            lastSyncedAt: Date.now(),
+            error: null,
+            overwriteBlocked: false,
+            infoMessage: `Fusionado y sincronizado sin borrar nada (rev ${cloudRevRef.current}).`,
+          }));
         } else {
           setCloudSync((p) => ({
             ...p,
             signedIn: true,
             email: validSession.user.email,
+            handle: validSession.user.handle || null,
+            provider: validSession.user.provider || null,
             connected: true,
             busy: false,
             revision: Math.max(cloudRevRef.current, row.revision),
             lastSyncedAt: Date.now(),
             error: null,
+            overwriteBlocked: false,
           }));
         }
         cloudHydratedRef.current = true;
@@ -701,13 +756,43 @@ export const App: React.FC = () => {
     [applyCloudRowToLocal, runCloudPush]
   );
 
-  // Initial cloud sync on app mount if session is stored
+  // Check GitHub OAuth availability + finish callback (?code=...) + initial cloud hydration
   useEffect(() => {
-    if (!cloudSession) {
-      cloudHydratedRef.current = false;
-      return;
-    }
-    hydrateFromCloud(cloudSession, 'startup');
+    let cancelled = false;
+    (async () => {
+      const ghEnabledPromise = checkGitHubOAuthEnabled();
+      const cb = await completeGitHubOAuthCallbackIfPresent();
+      const ghEnabled = await ghEnabledPromise;
+      if (cancelled) return;
+      setCloudSync((p) => ({ ...p, githubEnabled: ghEnabled }));
+
+      if (cb.handled) {
+        if (cb.session) {
+          cloudRevRef.current = 0;
+          try {
+            window.localStorage.removeItem(SUPABASE_LAST_REV_KEY);
+          } catch {
+            // Ignore
+          }
+          setCloudSession(cb.session);
+          cloudSessionRef.current = cb.session;
+          await hydrateFromCloud(cb.session, 'login');
+          return;
+        }
+        if (cb.error) {
+          setCloudSync((p) => ({ ...p, error: cb.error || null }));
+        }
+      }
+
+      if (!cloudSession) {
+        cloudHydratedRef.current = false;
+        return;
+      }
+      await hydrateFromCloud(cloudSession, 'startup');
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -834,23 +919,89 @@ export const App: React.FC = () => {
     cloudSessionRef.current = null;
     cloudHydratedRef.current = false;
     cloudRevRef.current = 0;
+    cloudBaselineRef.current = { completed: 0, xp: 0 };
     try {
       window.localStorage.removeItem(SUPABASE_LAST_REV_KEY);
     } catch {
       // Ignore
     }
     setCloudSession(null);
-    setCloudSync({
+    setCloudSync((p) => ({
+      ...p,
       signedIn: false,
       email: null,
+      handle: null,
+      provider: null,
       connected: false,
       busy: false,
       revision: 0,
       lastSyncedAt: null,
       error: null,
+      overwriteBlocked: false,
       infoMessage: 'Sesión cerrada en este dispositivo. Tus datos locales siguen intactos.',
-    });
+    }));
   }, []);
+
+  const handleCloudGitHubSignIn = useCallback(async () => {
+    setCloudSync((p) => ({ ...p, busy: true, error: null, infoMessage: null }));
+    const res = await startGitHubOAuth();
+    if (!res.ok) {
+      setCloudSync((p) => ({
+        ...p,
+        busy: false,
+        githubEnabled: res.notEnabled ? false : p.githubEnabled,
+        error: res.error || 'No se pudo iniciar sesión con GitHub.',
+      }));
+    }
+  }, []);
+
+  const handleDownloadBackup = useCallback(() => {
+    downloadProgressBackupFile(stateRef.current, chessStateRef.current);
+    setCloudSync((p) => ({
+      ...p,
+      infoMessage: 'Copia de seguridad descargada (.json).',
+      error: null,
+    }));
+  }, []);
+
+  const handleRestoreBackup = useCallback(
+    async (
+      studyRaw: Partial<CampaignState> | null,
+      chessRaw: Partial<ChessWorldState> | null
+    ) => {
+      if (studyRaw) {
+        const merged = mergeCampaignStatesSafe(stateRef.current, studyRaw);
+        window.localStorage.setItem(
+          'campana_16e_arte_guerra_v9',
+          JSON.stringify(merged)
+        );
+        stateRef.current = merged;
+        setState(loadCampaignState());
+      }
+      if (chessRaw) {
+        const mergedC = mergeChessStatesSafe(chessStateRef.current, chessRaw);
+        window.localStorage.setItem(
+          CHESS_WORLD_STORAGE_KEY,
+          JSON.stringify(mergedC)
+        );
+        chessStateRef.current = mergedC;
+        setChessState(loadChessWorldState());
+      }
+      triggerScreenFlash('green');
+      soundEngine.playTaskComplete(state.soundMuted);
+      setCloudSync((p) => ({
+        ...p,
+        error: null,
+        overwriteBlocked: false,
+        infoMessage: 'Copia restaurada y fusionada sin perder nada.',
+      }));
+      const active = cloudSessionRef.current;
+      if (active) {
+        await runCloudPush(active, { forceBypassGuard: true });
+      }
+    },
+    [runCloudPush, state.soundMuted, triggerScreenFlash]
+  );
 
   const handleForceSyncAll = useCallback(async () => {
     const active = cloudSessionRef.current;
@@ -3506,9 +3657,12 @@ export const App: React.FC = () => {
           standaloneMobileMode={true}
           syncInfo={syncInfo}
           cloudSync={cloudSync}
+          onCloudGitHubSignIn={handleCloudGitHubSignIn}
           onCloudSignIn={handleCloudSignIn}
           onCloudSignUp={handleCloudSignUp}
           onCloudSignOut={handleCloudSignOut}
+          onDownloadBackup={handleDownloadBackup}
+          onRestoreBackup={handleRestoreBackup}
           onForceSync={handleForceSyncAll}
           onAddOrUpdateEvent={handleAddOrUpdateEvent}
           onImportEventsBulk={handleImportEventsBulk}
@@ -3755,9 +3909,12 @@ export const App: React.FC = () => {
             standaloneMobileMode={false}
             syncInfo={syncInfo}
             cloudSync={cloudSync}
+            onCloudGitHubSignIn={handleCloudGitHubSignIn}
             onCloudSignIn={handleCloudSignIn}
             onCloudSignUp={handleCloudSignUp}
             onCloudSignOut={handleCloudSignOut}
+            onDownloadBackup={handleDownloadBackup}
+            onRestoreBackup={handleRestoreBackup}
             onForceSync={handleForceSyncAll}
             onAddOrUpdateEvent={handleAddOrUpdateEvent}
             onImportEventsBulk={handleImportEventsBulk}
