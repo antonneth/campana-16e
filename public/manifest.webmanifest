@@ -1,0 +1,23 @@
+{
+  "name": "Campaña 16E · Estudio & Ajedrez",
+  "short_name": "Campaña 16E",
+  "description": "Calendario de estudio, deberes, eventos y Modo Ajedrez sincronizado.",
+  "start_url": "./#/movil",
+  "display": "standalone",
+  "background_color": "#0F1115",
+  "theme_color": "#0F1115",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    },
+    {
+      "src": "./assets/logo-iciq.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+# Dependencies & Build
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+
+# Secrets & Personal Local Sync Data (NEVER commit these!)
+.env
+.env.local
+.env.*.local
+.state_mirror.json
+.state_mirror.json.tmp
+.recordatorio_pos.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db

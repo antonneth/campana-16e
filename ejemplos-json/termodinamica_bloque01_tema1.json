@@ -1,0 +1,149 @@
+{
+  "subjectId": "termodinamica",
+  "subjectName": "Termodinámica y Fenómenos de Transporte",
+  "formulaSheet": [
+    "$A = U - TS, \\quad G = H - TS = A + PV$",
+    "$dA = -S\\,dT - P\\,dV, \\quad dG = -S\\,dT + V\\,dP$",
+    "$\\Delta G = \\Delta H - T\\Delta S \\quad (T\\ \\text{cte})$",
+    "$\\Delta G = nRT\\ln\\frac{P_2}{P_1} = -nRT\\ln\\frac{V_2}{V_1} \\quad (\\text{gas ideal},\\ T\\ \\text{cte})$",
+    "$\\left[\\dfrac{\\partial (G/T)}{\\partial T}\\right]_P = -\\dfrac{H}{T^2}$",
+    "$T_{tr} = \\dfrac{\\Delta H_{tr}}{\\Delta S_{tr}}, \\quad \\Delta G(P) \\approx \\Delta G(P_0) + \\Delta V (P - P_0)$",
+    "$\\Delta H(T) = \\Delta H(T_0) + \\Delta C_p (T - T_0), \\quad \\Delta S(T) = \\Delta S(T_0) + \\Delta C_p \\ln\\dfrac{T}{T_0}$"
+  ],
+  "topics": [
+    {
+      "id": "t01-funciones-g-a",
+      "title": "Tema 1 · Funciones de Gibbs (G) y Helmholtz (A)",
+      "briefing": {
+        "whatIs": "A = U − TS y G = H − TS son funciones de estado que incorporan el segundo principio usando solo propiedades del sistema.",
+        "meaning": "Indican hacia dónde va un proceso (A a T,V; G a T,P) y cuánto trabajo puede dar como máximo.",
+        "usedFor": "Calcular ΔG y ΔA de gases y cambios de fase, decidir espontaneidad, hallar trabajos máximos, T y P de transición y ΔG°(T).",
+        "examples": [
+          "$\\Delta G = \\Delta H - T\\Delta S$; espontáneo a $T,P$ si $\\Delta G < 0$",
+          "Gas ideal isotermo: $\\Delta G = \\Delta A = -nRT\\ln(V_2/V_1)$",
+          "Trabajo máximo: total $= -\\Delta A$, útil $= -\\Delta G$"
+        ]
+      },
+      "bookChapters": [
+        {
+          "id": "t01-cap-01",
+          "title": "Segundo principio y desigualdad de Clausius",
+          "status": "pending",
+          "notes": "- **Funciones de estado** ($U,H,S,A,G$): no dependen del camino (diferencial exacta). $q$ y $w$ sí dependen.\n- **Primer principio:** $dU=\\delta q+\\delta w$.\n- **Segundo principio:** $\\Delta S_{univ}=\\Delta S_{sis}+\\Delta S_{ent}\\ge 0$ ($=$ reversible, $>$ espontáneo). $\\Delta S_{sis}$ puede ser negativa.\n- **Clausius:** $dS \\ge \\delta q/T$; la igualdad solo si es reversible.\n- **Combinando ambos:** $dU \\le T\\,dS+\\delta w$."
+        },
+        {
+          "id": "t01-cap-02",
+          "title": "Definiciones de G y A, ecuaciones fundamentales y Maxwell",
+          "status": "pending",
+          "notes": "$A = U-TS$ y $G = H-TS = A+PV$.\n\nSistema cerrado, solo trabajo PV, proceso reversible:\n\n| Función | Ecuación | Variables naturales | Relación de Maxwell |\n|---|---|---|---|\n| $U$ | $dU=TdS-PdV$ | $S,V$ | $(\\partial T/\\partial V)_S=-(\\partial P/\\partial S)_V$ |\n| $H$ | $dH=TdS+VdP$ | $S,P$ | $(\\partial T/\\partial P)_S=(\\partial V/\\partial S)_P$ |\n| $A$ | $dA=-SdT-PdV$ | $T,V$ | $(\\partial S/\\partial V)_T=(\\partial P/\\partial T)_V$ |\n| $G$ | $dG=-SdT+VdP$ | $T,P$ | $(\\partial S/\\partial P)_T=-(\\partial V/\\partial T)_P$ |\n\n**Método Maxwell:** en una diferencial exacta, las derivadas cruzadas son iguales."
+        },
+        {
+          "id": "t01-cap-03",
+          "title": "Condiciones de espontaneidad y equilibrio",
+          "status": "pending",
+          "notes": "En un proceso espontáneo la función correspondiente **disminuye**; en equilibrio es mínima:\n\n- $S,V$ constantes: $dU_{S,V}\\le 0$\n- $S,P$ constantes: $dH_{S,P}\\le 0$\n- $T,V$ constantes: $dA_{T,V}\\le 0$\n- $T,P$ constantes: $dG_{T,P}\\le 0$\n- Sistema aislado: $dS\\ge 0$ (aquí la entropía **aumenta**)"
+        },
+        {
+          "id": "t01-cap-04",
+          "title": "Significado físico: trabajo máximo y trabajo útil",
+          "status": "pending",
+          "notes": "Trabajo total: $\\delta w=-P\\,dV+\\delta w_{\\text{útil}}$. Convenio: $w>0$ sobre el sistema.\n\n- **A (función trabajo):** a $T$ constante, $\\Delta A\\le w$. En reversible, $\\Delta A = w_{rev}$ (todo el trabajo).\n- **G:** a $T,P$ constantes, $\\Delta G\\le w_{\\text{útil}}$. En reversible, $\\Delta G = w_{\\text{útil,rev}}$ (eléctrico, químico...).\n- Trabajo máximo **obtenible** $=-\\Delta A$ (total) o $-\\Delta G$ (útil).\n- Ejemplo: en una pila reversible el trabajo eléctrico obtenido es $-\\Delta G$."
+        },
+        {
+          "id": "t01-cap-05",
+          "title": "Dependencia de G y A con T y P",
+          "status": "pending",
+          "notes": "$$\\left(\\frac{\\partial G}{\\partial T}\\right)_P=-S \\qquad \\left(\\frac{\\partial G}{\\partial P}\\right)_T=V$$\n\n- Gas ideal isotermo: $\\Delta G = nRT\\ln(P_2/P_1)$.\n- Sólido o líquido ($V$ constante): $\\Delta G = V\\,\\Delta P$.\n\n**Gibbs-Helmholtz:**\n\n$$\\left[\\frac{\\partial (G/T)}{\\partial T}\\right]_P=-\\frac{H}{T^2} \\qquad \\frac{\\Delta G_2}{T_2}=\\frac{\\Delta G_1}{T_1}-\\int_{T_1}^{T_2}\\frac{\\Delta H}{T^2}dT$$\n\nAnáloga para $A$ (a $V$ constante), sustituyendo $H$ por $U$. Si $\\Delta H$ es constante:\n\n$$\\frac{\\Delta G_2}{T_2}-\\frac{\\Delta G_1}{T_1}=\\Delta H\\left(\\frac{1}{T_2}-\\frac{1}{T_1}\\right)$$"
+        },
+        {
+          "id": "t01-cap-06",
+          "title": "Gases reales",
+          "status": "pending",
+          "notes": "- **Factor de compresibilidad:** $Z=PV/nRT$ ($Z=1$ ideal). Las atracciones tienden a dar $Z<1$; el volumen propio, $Z>1$.\n- **Van der Waals:** $\\left(P+\\dfrac{a}{V_m^2}\\right)(V_m-b)=RT$, donde $a$ mide atracciones y $b$ el volumen excluido.\n- **Redlich-Kwong** (suele ser más precisa; sus $a,b$ son distintas):\n\n$$P=\\frac{RT}{V_m-b}-\\frac{a}{\\sqrt{T}\\,V_m(V_m+b)}$$\n\n- Si $V_m$ es grande, se recupera el gas ideal."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "termo-t01-p01",
+          "title": "ΔG y ΔA en la expansión isoterma de N₂",
+          "statement": "Calculate $\\Delta G$ and $\\Delta A$ for the isothermal expansion of $1\\ \\text{mol}$ of $\\text{N}_2$ at $300\\ \\text{K}$, from $V_1 = 5.0\\ \\text{L}$ to $V_2 = 10.0\\ \\text{L}$. Assume that the gas behaves ideally.",
+          "timeLimitMinutes": 7,
+          "isKeyExercise": false,
+          "hint": "En un gas ideal isotermo, ¿cuánto valen $\\Delta U$ y $\\Delta H$? Con eso, $G$ y $A$ dependen de un solo término. Calcula primero $\\Delta S$.",
+          "solution": "**1. Gas ideal a T constante**\n\n$U$ y $H$ solo dependen de $T$, así que $\\Delta U = 0$ y $\\Delta H = 0$.\n\n**2. Entropía**\n\n$$\\Delta S = nR\\ln\\frac{V_2}{V_1} = (1)(8.314)\\ln\\frac{10.0}{5.0} = 5.763\\ \\text{J K}^{-1}$$\n\n**3. Definiciones a T constante**\n\n$$\\Delta A = \\Delta U - T\\Delta S = 0 - (300)(5.763) = -1729\\ \\text{J}$$\n\n$$\\Delta G = \\Delta H - T\\Delta S = 0 - (300)(5.763) = -1729\\ \\text{J}$$\n\n**Comprobación:** desde $dA = -P\\,dV$ (con $dT=0$) se obtiene $\\Delta A = -nRT\\ln(V_2/V_1)$, el mismo valor.\n\n**Resultado: $\\Delta G = \\Delta A \\approx -1.73\\ \\text{kJ}$**",
+          "examPattern": "Gas ideal + isotermo ⇒ $\\Delta G = \\Delta A = -nRT\\ln(V_2/V_1) = nRT\\ln(P_2/P_1)$. La identidad del gas no importa."
+        },
+        {
+          "id": "termo-t01-p02",
+          "title": "ΔG y ΔA en la vaporización reversible del agua",
+          "statement": "Calculate $\\Delta G$ and $\\Delta A$ for the reversible vaporization of $1\\ \\text{mol}$ of $\\text{H}_2\\text{O}$ at $100\\ ^\\circ\\text{C}$ and $1\\ \\text{atm}$. Assume that the water vapor behaves as an ideal gas. The density of liquid water at $100\\ ^\\circ\\text{C}$ is $\\rho \\approx 0.958\\ \\text{g mL}^{-1}$.",
+          "timeLimitMinutes": 10,
+          "isKeyExercise": false,
+          "hint": "Cambio de fase reversible a $T$ y $P$ de equilibrio: una de las dos magnitudes sale sin calcular. Para la otra, usa $G = A + PV$.",
+          "solution": "**1. ΔG**\n\nA $100\\ ^\\circ\\text{C}$ y $1\\ \\text{atm}$ líquido y vapor están en equilibrio. Para un proceso reversible a $T$ y $P$ constantes:\n\n$$\\Delta G = 0$$\n\n**2. Relación entre A y G**\n\n$G = H - TS = A + PV$, por tanto, a $P$ constante:\n\n$$\\Delta A = \\Delta G - P\\Delta V = -P\\,(V_g - V_l)$$\n\n**3. Volúmenes molares**\n\n$$V_g = \\frac{nRT}{P} = \\frac{(1)(0.082057)(373.15)}{1} = 30.620\\ \\text{L}$$\n\n$$V_l = \\frac{M}{\\rho} = \\frac{18.015}{0.958} = 18.81\\ \\text{mL} = 0.0188\\ \\text{L}$$\n\n$$\\Delta V = 30.620 - 0.019 = 30.601\\ \\text{L}$$\n\n**4. ΔA** ($1\\ \\text{atm L} = 101.325\\ \\text{J}$)\n\n$$\\Delta A = -(1)(30.601)(101.325) = -3101\\ \\text{J}$$\n\nDespreciando $V_l$: $\\Delta A \\approx -RT = -3102\\ \\text{J}$ (error inferior al 0.1 %).\n\n**Resultado: $\\Delta G = 0$; $\\Delta A \\approx -3.10\\ \\text{kJ}$**",
+          "examPattern": "Cambio de fase en equilibrio ⇒ $\\Delta G = 0$ y $\\Delta A = -P\\Delta V \\approx -\\Delta n_g RT$."
+        },
+        {
+          "id": "termo-t01-p03",
+          "title": "Trabajo reversible vs. irreversible (1 ↔ 5 atm)",
+          "statement": "An ideal gas undergoes an isothermal process between two equilibrium states corresponding to $1\\ \\text{atm}$ and $5\\ \\text{atm}$. Compare the work associated with the following processes and express the results in terms of $nRT$.\n\n**A. Compression from 1 atm to 5 atm:**\na) irreversible compression produced by suddenly increasing the external pressure to $P_{ext} = 5\\ \\text{atm}$, which remains constant throughout the process;\nb) reversible compression.\n\n**B. Expansion from 5 atm to 1 atm:**\na) irreversible expansion produced by suddenly decreasing the external pressure to $P_{ext} = 1\\ \\text{atm}$, which remains constant throughout the process;\nb) reversible expansion.",
+          "timeLimitMinutes": 12,
+          "isKeyExercise": true,
+          "hint": "Parte siempre de $w = -\\int P_{ext}\\,dV$. Pregúntate en cada caso si $P_{ext}$ es constante o igual a la presión del gas, y sustituye $V = nRT/P$.",
+          "solution": "**Convenio:** $w>0$ es trabajo hecho **sobre** el gas. En general $w = -\\int P_{ext}\\,dV$, y en los estados de equilibrio $V = nRT/P$.\n\n**A.a) Compresión irreversible** ($P_{ext} = 5$ atm constante)\n\n$$w = -P_{ext}(V_2 - V_1) = -5\\left(\\frac{nRT}{5} - \\frac{nRT}{1}\\right) = -nRT(1-5) = 4\\,nRT$$\n\n**A.b) Compresión reversible** ($P_{ext} = P = nRT/V$)\n\n$$w = -\\int_{V_1}^{V_2}\\frac{nRT}{V}dV = -nRT\\ln\\frac{V_2}{V_1} = nRT\\ln\\frac{P_2}{P_1} = nRT\\ln 5 = 1.609\\,nRT$$\n\n**B.a) Expansión irreversible** ($P_{ext} = 1$ atm constante)\n\n$$w = -1\\left(\\frac{nRT}{1} - \\frac{nRT}{5}\\right) = -nRT\\left(1-\\frac{1}{5}\\right) = -0.8\\,nRT$$\n\n**B.b) Expansión reversible**\n\n$$w = nRT\\ln\\frac{P_2}{P_1} = nRT\\ln\\frac{1}{5} = -1.609\\,nRT$$\n\n**Comparación**\n\n- Al comprimir, el camino reversible exige el **mínimo** trabajo: $1.609\\,nRT < 4\\,nRT$.\n- Al expandir, el camino reversible entrega el **máximo** trabajo: $1.609\\,nRT > 0.8\\,nRT$.\n- En ambos casos $w_{rev} < w_{irrev}$ (con signo).\n\n**Resultado: A) $w_{irrev}=4\\,nRT$, $w_{rev}=nRT\\ln 5$. B) $w_{irrev}=-0.8\\,nRT$, $w_{rev}=-nRT\\ln 5$**",
+          "examPattern": "«Suddenly» + $P_{ext}$ constante ⇒ $w=-P_{ext}\\Delta V$. «Reversible» ⇒ logaritmo. Comprueba que $w_{rev} \\le w_{irrev}$."
+        },
+        {
+          "id": "termo-t01-p04",
+          "title": "Trabajo máximo de la oxidación de glucosa",
+          "statement": "When $1.0\\ \\text{mol}$ of $\\text{C}_6\\text{H}_{12}\\text{O}_6$ (glucose) is oxidized to carbon dioxide and water at $25\\ ^\\circ\\text{C}$ according to the reaction\n\n$$\\text{C}_6\\text{H}_{12}\\text{O}_6(s) + 6\\,\\text{O}_2(g) \\rightarrow 6\\,\\text{CO}_2(g) + 6\\,\\text{H}_2\\text{O}(l)$$\n\ncalorimetric measurements give $\\Delta U = -2808\\ \\text{kJ mol}^{-1}$ and $\\Delta S = +182.2\\ \\text{J K}^{-1}\\text{mol}^{-1}$. Calculate $\\Delta A$ and the maximum amount of work that can be obtained from the process at $25\\ ^\\circ\\text{C}$.",
+          "timeLimitMinutes": 8,
+          "isKeyExercise": false,
+          "hint": "«Trabajo máximo total» a $T$ constante apunta a una función concreta, $G$ o $A$. Vigila las unidades de $\\Delta S$.",
+          "solution": "*Nota: en el boletín la frase que pide los cálculos está cortada. Se ha reconstruido a partir del resultado que da.*\n\n**1. Función adecuada**\n\nA $T$ constante, el trabajo máximo **total** lo da $\\Delta A$: $w_{max} = \\Delta A$ (trabajo sobre el sistema).\n\n**2. Cálculo** ($\\Delta S = 0.1822\\ \\text{kJ K}^{-1}\\text{mol}^{-1}$, $T = 298.15$ K)\n\n$$\\Delta A = \\Delta U - T\\Delta S = -2808 - (298.15)(0.1822)$$\n\n$$\\Delta A = -2808 - 54.32 = -2862.3\\ \\text{kJ mol}^{-1}$$\n\n**3. Interpretación**\n\nSe obtiene más trabajo que $|\\Delta U|$ porque $\\Delta S>0$: en el proceso reversible el sistema absorbe $q_{rev}=T\\Delta S = +54.3$ kJ del entorno, que también se convierte en trabajo.\n\nAdemás $\\Delta n_{gas} = 6-6 = 0$, así que $\\Delta H \\approx \\Delta U$ y $\\Delta G \\approx \\Delta A$.\n\n**Resultado: $\\Delta A \\approx -2862\\ \\text{kJ mol}^{-1}$; trabajo máximo obtenible $\\approx 2862\\ \\text{kJ}$ por mol de glucosa**",
+          "examPattern": "Trabajo máximo **total** ⇒ $\\Delta A$. Trabajo máximo **útil** (no PV) a $T,P$ ⇒ $\\Delta G$. Pasa $\\Delta S$ a kJ antes de restar."
+        },
+        {
+          "id": "termo-t01-p05",
+          "title": "ΔG, ΔA, ΔU y trabajos máximos entre dos estados",
+          "statement": "States 1 and 2 of a closed system are characterized by the following thermodynamic quantities:\n\n| Magnitude | State 1 | State 2 |\n|---|---|---|\n| $T$ (K) | 350 | 350 |\n| $P$ (atm) | 5 | 5 |\n| $H$ (kJ) | 87.01 | 85.01 |\n| $V$ (L) | 1.20 | 1.10 |\n| $S$ (J K⁻¹) | 105.6 | 87.7 |\n\nAssume that the transformation between the two states takes place at constant $T = 350\\ \\text{K}$ and $P = 5\\ \\text{atm}$.\n\na) Calculate $\\Delta G$, $\\Delta A$ and $\\Delta U$ for the process $1 \\rightarrow 2$.\nb) Determine the spontaneous direction of the transformation.\nc) Calculate the maximum amount of total work that can be obtained from the system in the spontaneous direction.\nd) Calculate the maximum amount of additional work (work other than expansion work) that can be obtained from the system in the spontaneous direction.",
+          "timeLimitMinutes": 15,
+          "isKeyExercise": true,
+          "hint": "Orden: $\\Delta H$ y $\\Delta S$ → $\\Delta G$ → $\\Delta U$ (con $\\Delta(PV)$) → $\\Delta A$. En c) y d), decide qué función mide cada tipo de trabajo.",
+          "solution": "**a) Proceso 1 → 2**\n\n$$\\Delta H = 85.01 - 87.01 = -2.000\\ \\text{kJ}$$\n\n$$\\Delta S = 87.7 - 105.6 = -17.9\\ \\text{J K}^{-1}$$\n\n$$T\\Delta S = (350)(-17.9) = -6265\\ \\text{J}$$\n\n$$\\Delta G = \\Delta H - T\\Delta S = -2000 + 6265 = +4265\\ \\text{J}$$\n\nA $P$ constante:\n\n$$P\\Delta V = (5)(1.10-1.20) = -0.50\\ \\text{atm L} = -50.7\\ \\text{J}$$\n\n$$\\Delta U = \\Delta H - P\\Delta V = -2000 + 50.7 = -1949\\ \\text{J}$$\n\n$$\\Delta A = \\Delta U - T\\Delta S = -1949 + 6265 = +4316\\ \\text{J}$$\n\n**b) Sentido espontáneo**\n\nA $T$ y $P$ constantes es espontáneo el sentido con $\\Delta G<0$. Como $\\Delta G_{1\\to2}>0$, el espontáneo es **2 → 1**.\n\n**c) Trabajo total máximo (2 → 1)**\n\n$\\Delta A_{2\\to1} = -4316$ J, así que se pueden obtener **4.316 kJ**.\n\n**d) Trabajo adicional (no PV) máximo (2 → 1)**\n\n$\\Delta G_{2\\to1} = -4265$ J, así que se pueden obtener **4.265 kJ**.\n\n**Comprobación:** la diferencia, $4316-4265 = 51$ J, es el trabajo de expansión $P\\Delta V_{2\\to1} = +50.7$ J.\n\n**Resultado: $\\Delta G_{1\\to2}=+4.265$ kJ, $\\Delta A_{1\\to2}=+4.316$ kJ, $\\Delta U_{1\\to2}=-1.949$ kJ; espontáneo 2 → 1; $W_{total}^{max}=4.316$ kJ; $W_{\\text{útil}}^{max}=4.265$ kJ**",
+          "examPattern": "Tabla de estados a $T,P$ fijos: $\\Delta G$ decide el sentido y el trabajo útil; $\\Delta A$ da el trabajo total. No olvides invertir signos si el espontáneo es el inverso."
+        },
+        {
+          "id": "termo-t01-p06",
+          "title": "Equilibrio hielo–agua: T de fusión, sentido y presión",
+          "statement": "The table shows the standard enthalpies of formation, standard molar entropies, and densities of liquid water and ice at $P = 1\\ \\text{atm}$:\n\n| | $\\Delta_f H^\\circ$ (kJ mol⁻¹) | $S^\\circ$ (J K⁻¹ mol⁻¹) | $\\rho$ (g cm⁻³) |\n|---|---|---|---|\n| H₂O(l) | −285.83 | 69.86 | 1.000 |\n| H₂O(s) | −291.85 | 47.82 | 0.917 |\n\nAssume that $\\Delta H^\\circ$, $S^\\circ$, and the molar volumes of the two phases can be considered constant over the temperature and pressure ranges studied.\n\na) Calculate the melting temperature of ice at 1 atm.\nb) Determine the spontaneous direction of the transformation at $-0.5\\ ^\\circ\\text{C}$ and at $3\\ ^\\circ\\text{C}$.\nc) Determine the pressure at which ice and liquid water are in equilibrium at $-0.5\\ ^\\circ\\text{C}$.",
+          "timeLimitMinutes": 15,
+          "isKeyExercise": true,
+          "hint": "Escribe el proceso como $s \\rightarrow l$ y calcula $\\Delta H$ y $\\Delta S$. Para c), integra $(\\partial \\Delta G/\\partial P)_T = \\Delta V$ desde 1 atm hasta que $\\Delta G$ se anule.",
+          "solution": "Proceso: $\\text{H}_2\\text{O}(s) \\rightarrow \\text{H}_2\\text{O}(l)$\n\n$$\\Delta H = -285.83-(-291.85) = 6.02\\ \\text{kJ mol}^{-1} = 6020\\ \\text{J mol}^{-1}$$\n\n$$\\Delta S = 69.86 - 47.82 = 22.04\\ \\text{J K}^{-1}\\text{mol}^{-1}$$\n\n**a) Temperatura de fusión** ($\\Delta G = 0$)\n\n$$T_{fus} = \\frac{\\Delta H}{\\Delta S} = \\frac{6020}{22.04} = 273.14\\ \\text{K}$$\n\n**b) Sentido espontáneo**, con $\\Delta G = \\Delta H - T\\Delta S$\n\n- A $-0.5\\ ^\\circ$C (272.65 K): $\\Delta G = 6020 - (272.65)(22.04) = +10.8\\ \\text{J mol}^{-1}$. Es positivo: espontáneo $l \\rightarrow s$ (congela).\n- A $3\\ ^\\circ$C (276.15 K): $\\Delta G = 6020 - (276.15)(22.04) = -66.3\\ \\text{J mol}^{-1}$. Es negativo: espontáneo $s \\rightarrow l$ (funde).\n\n**c) Presión de equilibrio a −0.5 °C**\n\nVolúmenes molares ($M = 18.015\\ \\text{g mol}^{-1}$):\n\n$$V_l = \\frac{18.015}{1.000} = 18.015\\ \\text{cm}^3\\text{mol}^{-1} \\qquad V_s = \\frac{18.015}{0.917} = 19.646\\ \\text{cm}^3\\text{mol}^{-1}$$\n\n$$\\Delta V = V_l - V_s = -1.631\\ \\text{cm}^3\\text{mol}^{-1} = -1.631\\times10^{-6}\\ \\text{m}^3\\text{mol}^{-1}$$\n\nCon $\\Delta V$ constante:\n\n$$\\Delta G(P) = \\Delta G(1\\ \\text{atm}) + \\Delta V\\,(P - P_0) = 0$$\n\n$$P - P_0 = -\\frac{\\Delta G(1\\ \\text{atm})}{\\Delta V} = \\frac{10.79}{1.631\\times10^{-6}} = 6.62\\times10^{6}\\ \\text{Pa} = 65.3\\ \\text{atm}$$\n\n$$P = 1 + 65.3 = 66.3\\ \\text{atm}$$\n\nTiene sentido: al subir la presión se favorece la fase más densa (el líquido).\n\n**Resultado: $T_{fus}=273.14$ K; $\\Delta G_{fus}(-0.5\\ ^\\circ\\text{C})=+10.8$ J mol⁻¹; $\\Delta G_{fus}(3\\ ^\\circ\\text{C})=-66.3$ J mol⁻¹; $P_{eq}=66.3$ atm**",
+          "examPattern": "Dos fases + $\\Delta H$, $S$, $\\rho$: $T_{tr}=\\Delta H/\\Delta S$; otra $T$ con $\\Delta H - T\\Delta S$; otra $P$ con $\\Delta G + \\Delta V\\Delta P = 0$, en J y m³ (resultado en Pa)."
+        },
+        {
+          "id": "termo-t01-p07",
+          "title": "Transición estaño blanco ↔ estaño gris",
+          "statement": "White tin (β-Sn) and grey tin (α-Sn) are two allotropes of tin, with molar mass $M = 118.69\\ \\text{g mol}^{-1}$. The table shows the enthalpies of formation, molar entropies, and specific volumes of each phase at $25\\ ^\\circ\\text{C}$ and 1 atm:\n\n| | $\\Delta_f H^\\circ$ (kJ mol⁻¹) | $S^\\circ$ (J K⁻¹ mol⁻¹) | $v$ (cm³ g⁻¹) |\n|---|---|---|---|\n| β-Sn (white) | 0.000 | 51.18 | 0.137 |\n| α-Sn (grey) | −2.016 | 44.14 | 0.173 |\n\nAssume that these quantities and the molar volumes of the two phases can be considered constant over the temperature and pressure ranges studied.\n\na) Calculate the transition temperature between the two forms of tin at $P = 1$ atm.\nb) Determine the spontaneous direction of the transformation at $5\\ ^\\circ\\text{C}$ and 1 atm.\nc) Determine the pressure at which the two forms of tin are in equilibrium at $5\\ ^\\circ\\text{C}$.",
+          "timeLimitMinutes": 12,
+          "isKeyExercise": false,
+          "hint": "Mismo esquema que el hielo. Cuidado: el volumen que te dan es **específico** (por gramo); conviértelo a molar.",
+          "solution": "Proceso: $\\beta\\text{-Sn} \\rightarrow \\alpha\\text{-Sn}$\n\n$$\\Delta H = -2016 - 0 = -2016\\ \\text{J mol}^{-1}$$\n\n$$\\Delta S = 44.14 - 51.18 = -7.04\\ \\text{J K}^{-1}\\text{mol}^{-1}$$\n\n**a) Temperatura de transición**\n\n$$T_{tr} = \\frac{\\Delta H}{\\Delta S} = \\frac{-2016}{-7.04} = 286.36\\ \\text{K} = 13.21\\ ^\\circ\\text{C}$$\n\n**b) A 5 °C (278.15 K) y 1 atm**\n\n$$\\Delta G = -2016 - (278.15)(-7.04) = -2016 + 1958.2 = -57.8\\ \\text{J mol}^{-1}$$\n\nEs negativo: el espontáneo es **β → α** (el estaño blanco pasa a gris).\n\n**c) Presión de equilibrio a 5 °C**\n\n$$\\Delta V = M\\,(v_\\alpha - v_\\beta) = 118.69\\,(0.173 - 0.137) = 4.273\\ \\text{cm}^3\\text{mol}^{-1} = 4.273\\times10^{-6}\\ \\text{m}^3\\text{mol}^{-1}$$\n\n$$\\Delta G(1\\ \\text{atm}) + \\Delta V\\,(P-1\\ \\text{atm}) = 0$$\n\n$$P - 1\\ \\text{atm} = \\frac{57.8}{4.273\\times10^{-6}} = 1.353\\times10^{7}\\ \\text{Pa} = 133.6\\ \\text{atm}$$\n\n$$P \\approx 134.6\\ \\text{atm}$$\n\nEl boletín redondea a 135 atm; la diferencia se debe al redondeo. Al subir $P$ se estabiliza la fase más densa (β).\n\n**Resultado: $T_{tr}\\approx 286.36$ K (13.21 °C); a 5 °C β-Sn → α-Sn con $\\Delta G \\approx -57.8$ J mol⁻¹; $P_{eq}\\approx 135$ atm**",
+          "examPattern": "Alótropos = cambio de fase: $T_{tr}=\\Delta H/\\Delta S$ y $P_{eq}=P_0-\\Delta G/\\Delta V$. Si te dan $v$ (cm³/g), multiplica por $M$."
+        },
+        {
+          "id": "termo-t01-p08",
+          "title": "Síntesis de NH₃: ΔH°(T) y ΔG°(T)",
+          "statement": "For the ammonia synthesis reaction\n\n$$\\text{N}_2(g, 1\\ \\text{atm}) + 3\\,\\text{H}_2(g, 1\\ \\text{atm}) \\rightarrow 2\\,\\text{NH}_3(g, 1\\ \\text{atm})$$\n\ndetermine $\\Delta_r H^\\circ(298.15)$, $\\Delta_r S^\\circ(298.15)$, $\\Delta_r G^\\circ(298.15)$, $\\Delta_r C_p^\\circ$, $\\Delta_r H^\\circ(T)$ and $\\Delta_r G^\\circ(T)$. Assume that the heat capacities are constant over the temperature range studied.\n\nData at 298.15 K:\n\n| | $\\Delta_f H^\\circ$ (kJ mol⁻¹) | $S^\\circ$ (J mol⁻¹ K⁻¹) | $C_p^\\circ$ (J mol⁻¹ K⁻¹) |\n|---|---|---|---|\n| H₂(g) | 0 | 130.680 | 28.84 |\n| N₂(g) | 0 | 191.609 | 29.12 |\n| NH₃(g) | −45.94 | 192.77 | 35.65 |",
+          "timeLimitMinutes": 15,
+          "isKeyExercise": true,
+          "hint": "Productos menos reactivos, con coeficientes. Para la dependencia con $T$ usa Kirchhoff para $\\Delta H$ y el análogo para $\\Delta S$; luego combina $\\Delta G = \\Delta H - T\\Delta S$.",
+          "solution": "**1. Entalpía**\n\n$$\\Delta_r H^\\circ = 2(-45.94) - 0 - 3(0) = -91.88\\ \\text{kJ mol}^{-1}$$\n\n**2. Entropía**\n\n$$\\Delta_r S^\\circ = 2(192.77) - 191.609 - 3(130.680) = -198.11\\ \\text{J K}^{-1}\\text{mol}^{-1}$$\n\n**3. Energía de Gibbs a 298.15 K**\n\n$$\\Delta_r G^\\circ = -91880 - (298.15)(-198.11) = -32813\\ \\text{J mol}^{-1} = -32.81\\ \\text{kJ mol}^{-1}$$\n\n**4. Capacidad calorífica**\n\n$$\\Delta_r C_p^\\circ = 2(35.65) - 29.12 - 3(28.84) = -44.34\\ \\text{J K}^{-1}\\text{mol}^{-1}$$\n\n**5. Entalpía en función de T (Kirchhoff)**\n\n$$\\Delta_r H^\\circ(T) = -91880 + \\int_{298.15}^{T}(-44.34)\\,dT = -91880 - 44.34\\,(T-298.15)$$\n\n$$\\Delta_r H^\\circ(T) = -78660 - 44.34\\,T\\quad (\\text{J mol}^{-1})$$\n\n**6. Entropía en función de T**\n\n$$\\Delta_r S^\\circ(T) = -198.11 + \\int_{298.15}^{T}\\frac{-44.34}{T}dT = -198.11 - 44.34\\ln\\frac{T}{298.15}$$\n\n**7. Gibbs en función de T**\n\n$$\\Delta_r G^\\circ(T) = \\Delta_r H^\\circ(T) - T\\,\\Delta_r S^\\circ(T)$$\n\n$$= -78660 - 44.34\\,T + 198.11\\,T + 44.34\\,T\\ln\\frac{T}{298.15}$$\n\n$$\\Delta_r G^\\circ(T) = -78660 + 153.77\\,T + 44.34\\,T\\ln\\frac{T}{298.15}\\quad (\\text{J mol}^{-1})$$\n\n**Comprobación:** a $T=298.15$ K, $-78660 + 45846 + 0 = -32814$ J mol⁻¹ ✓\n\n**Resultado: $\\Delta_r H^\\circ=-91.88$ kJ mol⁻¹; $\\Delta_r S^\\circ=-198.11$ J K⁻¹ mol⁻¹; $\\Delta_r G^\\circ=-32.81$ kJ mol⁻¹; $\\Delta_r C_p^\\circ=-44.34$ J K⁻¹ mol⁻¹; $\\Delta_r G^\\circ(T)=-78660+153.77T+44.34T\\ln(T/298.15)$ J mol⁻¹**",
+          "examPattern": "Si $C_p$ es constante: $\\Delta H(T)=\\Delta H_0+\\Delta C_p(T-T_0)$, $\\Delta S(T)=\\Delta S_0+\\Delta C_p\\ln(T/T_0)$. **No** uses $\\Delta G(T)=\\Delta H_0-T\\Delta S_0$ cuando te dan $C_p$."
+        }
+      ]
+    }
+  ]
+}

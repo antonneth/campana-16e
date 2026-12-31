@@ -1,0 +1,30 @@
+{
+  "subjectId": "termodinamica",
+  "subjectName": "Termodinámica",
+  "topics": [
+    {
+      "id": "equilibrio-fases-clausius",
+      "title": "Equilibrio de Fases y Ecuación de Clausius-Clapeyron",
+      "briefing": {
+        "whatIs": "Relación termodinámica que gobierna cómo cambia la presión de equilibrio entre dos fases ($P^*$) al variar la temperatura ($T$) cuando $\\mu^\\alpha(T,P) = \\mu^\\beta(T,P)$.",
+        "meaning": "Para vaporización o sublimación lejos del punto crítico ($V_g \\gg V_l$), el logaritmo de la presión de vapor varía linealmente con $1/T$ con pendiente $-\\Delta_{\\text{vap}}H_m / R$.",
+        "usedFor": "Calcular puntos de ebullición a presiones reducidas, entalpías molares de vaporización $\\Delta_{\\text{vap}}H_m$ y diagramas de fases sólido-líquido (pendiente de Clapeyron exacta).",
+        "examples": [
+          "Clapeyron exacta (fusión S-L): $\\frac{dP}{dT} = \\frac{\\Delta_{\\text{fus}}H_m}{T \\cdot \\Delta_{\\text{fus}}V_m}$",
+          "Clausius-Clapeyron integrada (L-V): $\\ln\\left(\\frac{P_2}{P_1}\\right) = -\\frac{\\Delta_{\\text{vap}}H_m}{R}\\left(\\frac{1}{T_2} - \\frac{1}{T_1}\\right)$"
+        ]
+      },
+      "exercises": [
+        {
+          "id": "termo-extra-01",
+          "title": "Destilación a presión reducida mediante Clausius-Clapeyron",
+          "statement": "Un disolvente orgánico hierve normalmente ($P_1 = 1{,}013\\text{ bar}$) a $T_1 = 391{,}0\\text{ K}$, con una entalpía molar de vaporización media $\\Delta_{\\text{vap}}H_m = 38{,}5\\text{ kJ·mol}^{-1}$ ($R = 8{,}314\\text{ J·mol}^{-1}\\text{·K}^{-1}$). Para evitar su descomposición térmica, se destila a vacío conectando una bomba que mantiene $P_2 = 0{,}080\\text{ bar}$. Calcula la nueva temperatura de ebullición $T_2$ en Kelvin y grados Celsius.",
+          "timeLimitMinutes": 12,
+          "hint": "Pista minuto 5–7: Pasa obligatoriamente $\\Delta_{\\text{vap}}H_m$ a Julios ($38\\,500\\text{ J·mol}^{-1}$) para que sea coherente con $R = 8{,}314\\text{ J·mol}^{-1}\\text{·K}^{-1}$ antes de despejar $1/T_2$.",
+          "solution": "Aplicamos Clausius-Clapeyron despejando $\\frac{1}{T_2}$:\n\n$$\\frac{1}{T_2} = \\frac{1}{T_1} - \\frac{R}{\\Delta_{\\text{vap}}H_m} \\ln\\left(\\frac{P_2}{P_1}\\right)$$\n\nSustituyendo $\\Delta_{\\text{vap}}H_m = 38\\,500\\text{ J·mol}^{-1}$:\n\n$$\\frac{1}{T_2} = \\frac{1}{391{,}0} - \\frac{8{,}314}{38\\,500} \\ln\\left(\\frac{0{,}080}{1{,}013}\\right) = 0{,}0025575 - (0{,}00021595)(-2{,}5386) = 0{,}0031057\\text{ K}^{-1}$$\n\n$$T_2 = 322{,}0\\text{ K} = 48{,}8\\,^\\circ\\text{C}$$",
+          "examPattern": "Patrón clave: el 95% de fallos en Clausius-Clapeyron son mezclar $\\Delta H$ en $\\text{kJ}$ con $R$ en $\\text{J}$. Convierte $\\Delta H$ a $\\text{J·mol}^{-1}$ en la primera línea."
+        }
+      ]
+    }
+  ]
+}

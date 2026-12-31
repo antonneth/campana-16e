@@ -1,0 +1,43 @@
+{
+  "subjectId": "analitica",
+  "subjectName": "Química Analítica",
+  "formulaSheet": [
+    "Criterio de separación cuantitativa ($99{,}9\\%$): $[\\text{Ion}_1]_{\\text{residual}} \\le 10^{-3} \\cdot C_0$",
+    "Ecuación de Henderson-Hasselbalch con actividad iónica: $\\text{pH} = \\text{p}K_a + \\log\\left(\\frac{[\\text{A}^-]\\gamma_{\\text{A}^-}}{[\\text{HA}]\\gamma_{\\text{HA}}}\\right)$"
+  ],
+  "bookChapters": [
+    {
+      "id": "ana-resumen-t4",
+      "title": "Guía Rápida Tema 4 · Equilibrios Condicionales EDTA y Solubilidad",
+      "status": "read",
+      "notes": "Memorizar orden de chequeo: 1) Calcular $\\alpha_{\\text{Y}^{4-}}$ al pH dado; 2) Obtener $K'_f = \\alpha_{\\text{Y}^{4-}} K_f$; 3) Diluir concentración en el P.E."
+    }
+  ],
+  "topics": [
+    {
+      "id": "tema-3-4-equilibrios-clave",
+      "title": "Temas 3 y 4 · Volumetrías Ácido-Base, Complejación EDTA y Precipitación",
+      "briefing": {
+        "whatIs": "Resolución directa con Formulario Oficial de curvas de valoración ácido-base/complejométricas, constantes condicionales ($K'_f, K'_{ps}$) y separaciones cuantitativas.",
+        "meaning": "Al disponer del Formulario Oficial en el sprint, entrenas identificar en 30 segundos qué equilibrio domina tras la reacción estequiométrica.",
+        "usedFor": "Resolver los problemas troncales de los Temas 3 y 4 en los 3–4 días previos al 20 de enero y al 4 de febrero.",
+        "examples": [
+          "Tema 3 (Pto. equivalencia ácido débil + NaOH): $C_{\\text{sal}} = \\frac{n_0}{V_{\\text{total}}},\\quad [\\text{OH}^-] = \\sqrt{\\frac{K_w}{K_a} C_{\\text{sal}}}$",
+          "Tema 4 (Valoración EDTA a pH tamponado): $[\\text{M}'] = \\sqrt{\\frac{C_{\\text{T}}}{K'_f}}$"
+        ]
+      },
+      "exercises": [
+        {
+          "id": "qanal-extra-t4",
+          "title": "[Tema 4 Clave] Solubilidad molar del oxalato de calcio a pH ácido",
+          "statement": "Calcula la solubilidad molar $s$ del oxalato de calcio ($\\text{CaC}_2\\text{O}_4$, $K_{ps} = 2{,}3\\times 10^{-9}$) en una disolución tamponada a $\\text{pH} = 3{,}00$, sabiendo que para el ácido oxálico ($\\text{H}_2\\text{C}_2\\text{O}_4$) las constantes son $K_{a1} = 5{,}6\\times 10^{-2}$ y $K_{a2} = 5{,}4\\times 10^{-5}$.",
+          "timeLimitMinutes": 15,
+          "isKeyExercise": true,
+          "hint": "Pista minuto 5–7: Calcula primero $\\alpha_{\\text{C}_2\\text{O}_4^{2-}} = \\frac{K_{a1}K_{a2}}{[\\text{H}^+]^2 + K_{a1}[\\text{H}^+] + K_{a1}K_{a2}}$ para $[\\text{H}^+] = 10^{-3}\\text{ M}$, luego $K'_{ps} = K_{ps} / \\alpha$ y finalmente $s = \\sqrt{K'_{ps}}$.",
+          "solution": "### 1. Fracción $\\alpha$ del ion oxalato a $\\text{pH } 3{,}00$ ($[\\text{H}^+] = 10^{-3}\\text{ M}$)\n\n$$\\alpha_{\\text{C}_2\\text{O}_4^{2-}} = \\frac{(5{,}6\\times 10^{-2})(5{,}4\\times 10^{-5})}{(10^{-3})^2 + (5{,}6\\times 10^{-2})(10^{-3}) + (5{,}6\\times 10^{-2})(5{,}4\\times 10^{-5})} = \\frac{3{,}024\\times 10^{-6}}{6{,}002\\times 10^{-5}} = 0{,}05038$$\n\n### 2. Producto de solubilidad condicional y solubilidad molar\n\n$$K'_{ps} = \\frac{K_{ps}}{\\alpha_{\\text{C}_2\\text{O}_4^{2-}}} = \\frac{2{,}3\\times 10^{-9}}{0{,}05038} = 4{,}565\\times 10^{-8}$$\n\n$$s = \\sqrt{K'_{ps}} = \\sqrt{4{,}565\\times 10^{-8}} = 2{,}14\\times 10^{-4}\\text{ M}$$",
+          "examPattern": "Patrón clave Tema 4: si el anión de una sal poco soluble es base conjugada de ácido débil, bajar el pH disminuye $\\alpha$, aumenta $K'_{ps} = K_{ps}/\\alpha$ y dispara la solubilidad $s$."
+        }
+      ]
+    }
+  ]
+}

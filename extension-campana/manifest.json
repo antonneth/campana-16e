@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Campaña 16E · Pestaña Fijada",
+  "version": "1.0.0",
+  "description": "Mantiene Campaña 16E (localhost:4173) siempre abierta, fijada y en grande. Si la cierras, se vuelve a crear al instante.",
+  "permissions": ["tabs", "alarms", "storage"],
+  "host_permissions": ["http://localhost:4173/*", "http://127.0.0.1:4173/*"],
+  "background": { "service_worker": "background.js" },
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Campaña 16E · Pestaña Fijada" }
+}
